@@ -28,7 +28,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.10.2"
-      - run: gradle assembleDebug --no-daemon
+      - name: Build
+        shell: bash
+        run: gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build-log.txt
+      - name: Save log to repo on failure
+        if: failure()
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -f build-log.txt
+          git commit -m "Build log"
+          git push
       - uses: actions/upload-artifact@v6
         with:
           name: LeanTrack-apk
