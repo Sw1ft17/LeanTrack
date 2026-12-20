@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -391,8 +393,16 @@ private fun RouteView(
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
     val pad = with(LocalDensity.current) { 28.dp.toPx() }
     val topKmh = remember(points) { points.maxOfOrNull { it.kmh } ?: 0f }
-    val proj = remember(points, boxSize, pad) {
-        MapProjection(points, boxSize.width.toFloat(), boxSize.height.toFloat(), pad)
+    var zoom by remember(points) { mutableStateOf(1f) }
+    var pan by remember(points) { mutableStateOf(Offset.Zero) }
+    val proj = remember(points, boxSize, pad, zoom, pan) {
+        MapProjection(points, boxSize.width.toFloat(), boxSize.height.toFloat(), pad, zoom, pan)
+    }
+    val projNow by rememberUpdatedState(proj)
+    fun zoomBy(f: Float) {
+        val z = (zoom * f).coerceIn(0.25f, projNow.maxZoom())
+        pan = pan * (z / zoom)
+        zoom = z
     }
     val ctx = LocalContext.current
     val tiles = remember(proj) { proj.tiles() }
@@ -402,6 +412,15 @@ private fun RouteView(
         Modifier
             .fillMaxSize()
             .onSizeChanged { boxSize = it }
+            .pointerInput(Unit) {
+                detectTransformGestures { centroid, panChange, zoomChange, _ ->
+                    val z = (zoom * zoomChange).coerceIn(0.25f, projNow.maxZoom())
+                    val g = z / zoom
+                    val c = Offset(size.width / 2f, size.height / 2f)
+                    pan = (centroid - c) * (1f - g) + pan * g + panChange
+                    zoom = z
+                }
+            }
             .pointerInput(proj, markers) {
                 detectTapGestures { tap ->
                     val reach = 32.dp.toPx()
@@ -444,10 +463,27 @@ private fun RouteView(
         }
     }
     Legend(mode, Modifier.align(Alignment.TopStart).padding(8.dp))
+    Column(Modifier.align(Alignment.CenterEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MapButton("+") { zoomBy(2f) }
+        MapButton("−") { zoomBy(0.5f) }
+        MapButton("FIT") { zoom = 1f; pan = Offset.Zero }
+    }
     ScaleBar(proj.metersPerPixel(), Modifier.align(Alignment.BottomStart).padding(8.dp))
     if (TileCache.failures.intValue > 0) {
         Text("Map tiles unavailable, check internet", color = LeanTrackColors.MutedSteel, fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
     }
+    }
+}
+
+@Composable
+private fun MapButton(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.width(44.dp).height(44.dp)
+            .background(LeanTrackColors.ScreenBackground.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = LeanTrackColors.CrispWhite, fontSize = if (label.length > 1) 12.sp else 22.sp, fontWeight = FontWeight.Bold)
     }
 }
 

@@ -29,10 +29,18 @@ private fun worldY(lat: Double): Double {
 internal class Tile(val z: Int, val x: Int, val y: Int, val at: Offset, val size: Float)
 
 /** Web Mercator projection fitted to the box, so the route lines up with OpenStreetMap tiles behind it. */
-internal class MapProjection(points: List<RidePoint>, private val width: Float, private val height: Float, pad: Float) {
+internal class MapProjection(
+    points: List<RidePoint>,
+    private val width: Float,
+    private val height: Float,
+    pad: Float,
+    zoom: Float = 1f,
+    pan: Offset = Offset.Zero
+) {
     private val xs = FloatArray(points.size)
     private val ys = FloatArray(points.size)
     private var scale = 0.0
+    private var baseScale = 0.0
     private var left = 0.0
     private var top = 0.0
 
@@ -43,9 +51,10 @@ internal class MapProjection(points: List<RidePoint>, private val width: Float, 
             val wy = DoubleArray(n) { worldY(points[it].lat) }
             val spanX = max(wx.max() - wx.min(), MIN_SPAN)
             val spanY = max(wy.max() - wy.min(), MIN_SPAN)
-            scale = min((width - 2f * pad) / spanX, (height - 2f * pad) / spanY)
-            left = (wx.max() + wx.min()) / 2 - width / 2 / scale
-            top = (wy.max() + wy.min()) / 2 - height / 2 / scale
+            baseScale = min((width - 2f * pad) / spanX, (height - 2f * pad) / spanY)
+            scale = baseScale * zoom
+            left = (wx.max() + wx.min()) / 2 - (width / 2 + pan.x) / scale
+            top = (wy.max() + wy.min()) / 2 - (height / 2 + pan.y) / scale
             for (i in 0 until n) {
                 xs[i] = ((wx[i] - left) * scale).toFloat()
                 ys[i] = ((wy[i] - top) * scale).toFloat()
@@ -54,6 +63,9 @@ internal class MapProjection(points: List<RidePoint>, private val width: Float, 
     }
 
     fun at(i: Int) = Offset(xs[i], ys[i])
+
+    /** Highest zoom that keeps map tiles sensible. */
+    fun maxZoom(): Float = if (baseScale <= 0.0) 1f else max(1f, min(64f, (2.5e8 / baseScale).toFloat()))
 
     fun metersPerPixel(): Double {
         if (scale <= 0.0) return 0.0
