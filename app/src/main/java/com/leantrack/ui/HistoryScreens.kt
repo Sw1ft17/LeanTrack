@@ -21,6 +21,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import com.leantrack.ui.theme.LeanThresholds
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,14 +122,70 @@ private fun Stat(label: String, value: String, modifier: Modifier = Modifier, pb
 }
 
 @Composable
-private fun Header(title: String, onBack: () -> Unit) {
+private fun Header(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        LeanSecondaryButton(onClick = onBack, modifier = Modifier.height(44.dp)) { Text("Back") }
-        Spacer(Modifier.width(16.dp))
-        Text(title, color = LeanTrackColors.CrispWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.width(44.dp).height(44.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+            Text("‹", color = LeanTrackColors.CrispWhite, fontSize = 34.sp)
+        }
+        Text(title, color = LeanTrackColors.CrispWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        trailing()
+    }
+}
+
+/** Nudges peak markers apart when they would overlap on screen. */
+private fun spreadMarkers(at: List<Offset>, minGap: Float): List<Offset> {
+    val out = at.toMutableList()
+    for (i in out.indices) for (j in i + 1 until out.size) {
+        val d = (out[j] - out[i]).getDistance()
+        if (d < minGap) {
+            val dir = if (d > 0.5f) (out[j] - out[i]) / d else Offset(1f, 0f)
+            val push = (minGap - d) / 2f
+            out[i] = out[i] - dir * push
+            out[j] = out[j] + dir * push
+        }
+    }
+    return out
+}
+
+@Composable
+private fun Legend(mode: HeatMode, modifier: Modifier = Modifier) {
+    val caution = LeanThresholds.CAUTION_START_DEG.toInt()
+    val peak = LeanThresholds.PEAK_START_DEG.toInt()
+    val items = if (mode == HeatMode.LEAN) listOf(
+        LeanTrackColors.TelemetryCyan to "<$caution°",
+        LeanTrackColors.SignalAmber to "$caution–${peak - 1}°",
+        LeanTrackColors.ApexOrangeRed to "$peak°+"
+    ) else listOf(
+        LeanTrackColors.TelemetryCyan to "slow",
+        LeanTrackColors.SignalAmber to "mid",
+        LeanTrackColors.ApexOrangeRed to "fast"
+    )
+    Row(
+        modifier.background(LeanTrackColors.ScreenBackground.copy(alpha = 0.7f)).padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for ((c, label) in items) {
+            Box(Modifier.width(10.dp).height(10.dp).background(c, RoundedCornerShape(5.dp)))
+            Text(label, color = LeanTrackColors.CrispWhite, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun ScaleBar(metersPerPx: Double, modifier: Modifier = Modifier) {
+    if (metersPerPx <= 0.0) return
+    val density = LocalDensity.current.density
+    val targetM = metersPerPx * 80 * density
+    val steps = doubleArrayOf(10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0, 50000.0, 100000.0)
+    val len = steps.lastOrNull { it <= targetM } ?: steps[0]
+    val label = if (len >= 1000) "${(len / 1000).roundToInt()} km" else "${len.roundToInt()} m"
+    Column(modifier.background(LeanTrackColors.ScreenBackground.copy(alpha = 0.7f)).padding(horizontal = 6.dp, vertical = 3.dp)) {
+        Text(label, color = LeanTrackColors.CrispWhite, fontSize = 10.sp)
+        Box(Modifier.width((len / metersPerPx / density).dp).height(2.dp).background(LeanTrackColors.CrispWhite))
     }
 }
 
@@ -335,8 +396,11 @@ private fun RouteView(
     }
     val ctx = LocalContext.current
     val tiles = remember(proj) { proj.tiles() }
+    val shown = remember(proj, markers) { spreadMarkers(markers.map { proj.at(it.index) }, pad / 28f * 30f) }
+    Box(modifier) {
     Canvas(
-        modifier
+        Modifier
+            .fillMaxSize()
             .onSizeChanged { boxSize = it }
             .pointerInput(proj, markers) {
                 detectTapGestures { tap ->
@@ -344,7 +408,7 @@ private fun RouteView(
                     var nearest: Marker? = null
                     var nearestDist = Float.MAX_VALUE
                     for (m in markers) {
-                        val d = (proj.at(m.index) - tap).getDistance()
+                        val d = (shown[markers.indexOf(m)] - tap).getDistance()
                         if (d < nearestDist) {
                             nearestDist = d
                             nearest = m
@@ -367,9 +431,23 @@ private fun RouteView(
             }
             drawLine(color, proj.at(i), proj.at(i + 1), strokeWidth = stroke, cap = StrokeCap.Round)
         }
+        val pin = 7.dp.toPx()
+        val first = proj.at(0)
+        val last = proj.at(points.size - 1)
+        drawCircle(LeanTrackColors.ScreenBackground, pin + 3.dp.toPx(), first)
+        drawCircle(LeanTrackColors.TelemetryCyan, pin, first)
+        drawCircle(LeanTrackColors.ScreenBackground, pin + 3.dp.toPx(), last)
+        drawCircle(LeanTrackColors.CrispWhite, pin, last)
+        drawCircle(LeanTrackColors.ScreenBackground, pin / 2.2f, last)
         for (m in markers) {
-            drawPeak(m.kind, proj.at(m.index), m === selected)
+            drawPeak(m.kind, shown[markers.indexOf(m)], m === selected)
         }
+    }
+    Legend(mode, Modifier.align(Alignment.TopStart).padding(8.dp))
+    ScaleBar(proj.metersPerPixel(), Modifier.align(Alignment.BottomStart).padding(8.dp))
+    if (TileCache.failures.intValue > 0) {
+        Text("Map tiles unavailable, check internet", color = LeanTrackColors.MutedSteel, fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
+    }
     }
 }
 
@@ -393,6 +471,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
     var heat by remember { mutableStateOf(HeatMode.LEAN) }
     var selected by remember(id) { mutableStateOf<Marker?>(null) }
     var confirmDelete by remember(id) { mutableStateOf(false) }
+    var menuOpen by remember(id) { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -402,7 +481,21 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
             .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Header(if (ride == null) "RIDE" else formatDate(ride.summary.id), onBack)
+        Header(if (ride == null) "RIDE" else formatDate(ride.summary.id), onBack) {
+            if (ride != null) {
+                Box {
+                    Box(Modifier.width(44.dp).height(44.dp).clickable { menuOpen = true }, contentAlignment = Alignment.Center) {
+                        Text("⋯", color = LeanTrackColors.CrispWhite, fontSize = 28.sp)
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.background(LeanTrackColors.GaugeTrack)) {
+                        DropdownMenuItem(
+                            text = { Text("Delete ride", color = LeanTrackColors.DestructiveRed) },
+                            onClick = { menuOpen = false; confirmDelete = true }
+                        )
+                    }
+                }
+            }
+        }
         if (ride == null) {
             Text("Couldn't open this ride.", color = LeanTrackColors.UnitLabel)
         } else {
@@ -439,7 +532,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
                     modifier = Modifier.fillMaxSize()
                 )
                 Text(
-                    "© OpenStreetMap contributors",
+                    "© OpenStreetMap contributors © CARTO",
                     color = LeanTrackColors.CrispWhite,
                     fontSize = 10.sp,
                     modifier = Modifier
@@ -454,18 +547,23 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
                 color = if (sel == null) LeanTrackColors.UnitLabel else LeanTrackColors.CrispWhite,
                 fontSize = 15.sp
             )
-            LeanSecondaryButton(
-                onClick = {
-                    if (confirmDelete) {
-                        RideStore.delete(ctx, id)
-                        onDeleted()
-                    } else {
-                        confirmDelete = true
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) { Text(if (confirmDelete) "Tap again to delete" else "Delete ride") }
             Spacer(Modifier.height(8.dp))
         }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            containerColor = LeanTrackColors.GaugeTrack,
+            titleContentColor = LeanTrackColors.CrispWhite,
+            textContentColor = LeanTrackColors.UnitLabel,
+            title = { Text("Delete this ride?") },
+            text = { Text("This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = { RideStore.delete(ctx, id); onDeleted() }) {
+                    Text("Delete", color = LeanTrackColors.DestructiveRed)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = LeanTrackColors.CrispWhite) } }
+        )
     }
 }

@@ -42,6 +42,8 @@ object LeanTrackColors {
     val ApexOrangeRed = Color(0xFFFF4F1F)
     val TelemetryCyan = Color(0xFF00D1FF)
     val SignalAmber = Color(0xFFFFB020)
+    /** Delete actions: muted red, distinct from the Apex Orange-Red brand colour. */
+    val DestructiveRed = Color(0xFFE5484D)
 
     // ---- Roles (use these in UI code, not the raw palette names) ----
     val ScreenBackground: Color = if (USE_PURE_OLED_BLACK) PureBlack else CarbonBlack

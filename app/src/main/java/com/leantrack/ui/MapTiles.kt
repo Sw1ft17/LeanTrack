@@ -55,6 +55,13 @@ internal class MapProjection(points: List<RidePoint>, private val width: Float, 
 
     fun at(i: Int) = Offset(xs[i], ys[i])
 
+    fun metersPerPixel(): Double {
+        if (scale <= 0.0) return 0.0
+        val y = top + height / 2 / scale
+        val lat = Math.toDegrees(atan(sinh(PI * (1 - 2 * y))))
+        return 40_075_016.686 * cos(Math.toRadians(lat)) / scale
+    }
+
     fun tiles(): List<Tile> {
         if (scale <= 0.0) return emptyList()
         val z = floor(log2(scale / 192.0)).toInt().coerceIn(2, 18)
@@ -87,11 +94,14 @@ internal object TileCache {
     /** Bumped when a tile arrives, so drawing code that reads it redraws. */
     val version = mutableIntStateOf(0)
 
+    /** Counts failed tile downloads, so the map can say when it can't load. */
+    val failures = mutableIntStateOf(0)
+
     fun get(ctx: Context, t: Tile): ImageBitmap? {
         val key = "${t.z}/${t.x}/${t.y}"
         memory.get(key)?.let { return it }
         synchronized(pending) { if (!pending.add(key)) return null }
-        val dir = File(ctx.applicationContext.cacheDir, "tiles")
+        val dir = File(ctx.applicationContext.cacheDir, "tiles-carto")
         pool.execute {
             try {
                 val file = File(dir, "$key.png")
@@ -103,7 +113,9 @@ internal object TileCache {
                     memory.put(key, bmp.asImageBitmap())
                     main.post { version.intValue++ }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.w("LeanTrack", "tile $key failed: $e")
+                main.post { failures.intValue++ }
             } finally {
                 synchronized(pending) { pending.remove(key) }
             }
@@ -113,12 +125,12 @@ internal object TileCache {
 
     private fun download(t: Tile, file: File) {
         file.parentFile?.mkdirs()
-        val c = URL("https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png").openConnection() as HttpURLConnection
-        c.setRequestProperty("User-Agent", "LeanTrack/1.0 (personal ride logger)")
+        val c = URL("https://${"abcd"[(t.x + t.y) % 4]}.basemaps.cartocdn.com/dark_all/${t.z}/${t.x}/${t.y}.png").openConnection() as HttpURLConnection
+        c.setRequestProperty("User-Agent", "LeanTrack/0.0.1 (com.leantrack; Android; personal ride logger)")
         c.connectTimeout = 8000
         c.readTimeout = 8000
         try {
-            if (c.responseCode != 200) return
+            if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
             val tmp = File(file.path + ".tmp")
             c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
             tmp.renameTo(file)
