@@ -7,6 +7,8 @@ import android.os.Looper
 import android.util.LruCache
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -18,6 +20,18 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 import kotlin.math.*
+
+/** Turns the light OpenStreetMap tiles dark: inverts lightness but keeps hues (water stays blue-ish, parks green-ish). */
+private val DarkTiles = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            0.574f, -1.430f, -0.144f, 0f, 255f,
+            -0.426f, -0.430f, -0.144f, 0f, 255f,
+            -0.426f, -1.430f, 0.856f, 0f, 255f,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+)
 
 private fun worldX(lon: Double) = (lon + 180.0) / 360.0
 
@@ -113,7 +127,7 @@ internal object TileCache {
         val key = "${t.z}/${t.x}/${t.y}"
         memory.get(key)?.let { return it }
         synchronized(pending) { if (!pending.add(key)) return null }
-        val dir = File(ctx.applicationContext.cacheDir, "tiles-carto")
+        val dir = File(ctx.applicationContext.cacheDir, "tiles-osm")
         pool.execute {
             try {
                 val file = File(dir, "$key.png")
@@ -137,7 +151,7 @@ internal object TileCache {
 
     private fun download(t: Tile, file: File) {
         file.parentFile?.mkdirs()
-        val c = URL("https://${"abcd"[(t.x + t.y) % 4]}.basemaps.cartocdn.com/dark_all/${t.z}/${t.x}/${t.y}.png").openConnection() as HttpURLConnection
+        val c = URL("https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png").openConnection() as HttpURLConnection
         c.setRequestProperty("User-Agent", "LeanTrack/0.0.1 (com.leantrack; Android; personal ride logger)")
         c.connectTimeout = 8000
         c.readTimeout = 8000
@@ -157,6 +171,6 @@ internal fun DrawScope.drawTiles(ctx: Context, tiles: List<Tile>) {
     for (t in tiles) {
         val img = TileCache.get(ctx, t) ?: continue
         val s = ceil(t.size).toInt() + 1
-        drawImage(img, dstOffset = IntOffset(t.at.x.roundToInt(), t.at.y.roundToInt()), dstSize = IntSize(s, s))
+        drawImage(img, dstOffset = IntOffset(t.at.x.roundToInt(), t.at.y.roundToInt()), dstSize = IntSize(s, s), colorFilter = DarkTiles)
     }
 }

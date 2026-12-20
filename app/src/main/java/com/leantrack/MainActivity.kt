@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.leantrack.ride.RideConfig
 import com.leantrack.ride.RideRecorder
 import com.leantrack.ride.RideStore
 import com.leantrack.ui.HistoryScreen
@@ -116,8 +117,29 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         ) locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, this)
     }
 
+    private var autoArmed = true
+    private var fastFixes = 0
+
+    /** Starts recording by itself once the bike is clearly moving. */
+    private fun autoStartCheck(location: Location) {
+        val now = location.speed * 3.6f
+        if (now < RideConfig.AUTO_REARM_KMH) autoArmed = true
+        if (RideRecorder.recording || !autoArmed) {
+            fastFixes = 0
+            return
+        }
+        val good = !location.hasAccuracy() || location.accuracy <= RideConfig.AUTO_START_MAX_ACCURACY_M
+        fastFixes = if (good && now > RideConfig.AUTO_START_KMH) fastFixes + 1 else 0
+        if (fastFixes >= RideConfig.AUTO_START_FIXES) {
+            fastFixes = 0
+            RideRecorder.start(applicationContext)
+            Toast.makeText(this, "Ride started automatically", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun toggleRide() {
         if (RideRecorder.recording) {
+            autoArmed = false
             val saved = RideRecorder.stop(applicationContext)
             if (saved != null) {
                 screen = Screen.Detail(saved.id)
@@ -183,6 +205,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         engine.speedAt = SystemClock.elapsedRealtime()
         kmh = if (location.speed < 0.8f) 0 else (location.speed * 3.6f).roundToInt()
         RideRecorder.onFix(location)
+        autoStartCheck(location)
     }
 
     override fun onProviderEnabled(provider: String) {}
