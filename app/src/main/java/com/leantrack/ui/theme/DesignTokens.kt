@@ -17,6 +17,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
@@ -116,7 +117,7 @@ object LeanTrackButtons {
     /** Secondary ("Reset max"): transparent fill, Crisp White text. Use with [secondaryBorder]. */
     @Composable
     fun secondary(pressed: Boolean = false): ButtonColors {
-        val fill = if (pressed) LeanTrackColors.AsphaltSlate else Color.Transparent
+        val fill = if (pressed) Color.White.copy(alpha = 0.14f) else Color.Transparent
         return ButtonDefaults.outlinedButtonColors(
             containerColor = fill,
             contentColor = LeanTrackColors.CrispWhite,
@@ -148,7 +149,7 @@ fun LeanPrimaryButton(
     val pressed by source.collectIsPressedAsState()
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.glassSheen(CircleShape),
         enabled = enabled,
         colors = LeanTrackButtons.primary(pressed),
         interactionSource = source,
@@ -168,10 +169,10 @@ fun LeanSecondaryButton(
     val pressed by source.collectIsPressedAsState()
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.glass(CircleShape, if (enabled) 1f else 0.5f),
         enabled = enabled,
         colors = LeanTrackButtons.secondary(pressed),
-        border = LeanTrackButtons.secondaryBorder(enabled),
+        border = null,
         interactionSource = source,
         content = content
     )

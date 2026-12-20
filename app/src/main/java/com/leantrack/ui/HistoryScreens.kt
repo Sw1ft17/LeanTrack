@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.leantrack.ui.theme.ambientGlow
+import com.leantrack.ui.theme.glass
+import com.leantrack.ui.theme.glassRim
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -166,7 +169,7 @@ private fun Legend(mode: HeatMode, modifier: Modifier = Modifier) {
         LeanTrackColors.ApexOrangeRed to "fast"
     )
     Row(
-        modifier.background(LeanTrackColors.ScreenBackground.copy(alpha = 0.7f)).padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier.glass(RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -185,7 +188,7 @@ private fun ScaleBar(metersPerPx: Double, modifier: Modifier = Modifier) {
     val steps = doubleArrayOf(10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0, 50000.0, 100000.0)
     val len = steps.lastOrNull { it <= targetM } ?: steps[0]
     val label = if (len >= 1000) "${(len / 1000).roundToInt()} km" else "${len.roundToInt()} m"
-    Column(modifier.background(LeanTrackColors.ScreenBackground.copy(alpha = 0.7f)).padding(horizontal = 6.dp, vertical = 3.dp)) {
+    Column(modifier.glass(RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
         Text(label, color = LeanTrackColors.CrispWhite, fontSize = 10.sp)
         Box(Modifier.width((len / metersPerPx / density).dp).height(2.dp).background(LeanTrackColors.CrispWhite))
     }
@@ -206,6 +209,7 @@ fun HistoryScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
         Modifier
             .fillMaxSize()
             .background(LeanTrackColors.ScreenBackground)
+            .ambientGlow()
             .safeDrawingPadding()
             .padding(horizontal = 20.dp)
     ) {
@@ -237,8 +241,7 @@ private fun RideRow(r: RideSummary, best: PersonalBests, showPb: Boolean, onClic
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(LeanTrackColors.AsphaltSlate)
+            .glass(RoundedCornerShape(16.dp), 0.8f)
             .clickable(onClick = onClick)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -400,7 +403,7 @@ private fun RouteView(
     }
     val projNow by rememberUpdatedState(proj)
     fun zoomBy(f: Float) {
-        val z = (zoom * f).coerceIn(0.25f, projNow.maxZoom())
+        val z = (zoom * f).coerceIn(projNow.minZoom(), projNow.maxZoom())
         pan = pan * (z / zoom)
         zoom = z
     }
@@ -414,7 +417,7 @@ private fun RouteView(
             .onSizeChanged { boxSize = it }
             .pointerInput(Unit) {
                 detectTransformGestures { centroid, panChange, zoomChange, _ ->
-                    val z = (zoom * zoomChange).coerceIn(0.25f, projNow.maxZoom())
+                    val z = (zoom * zoomChange).coerceIn(projNow.minZoom(), projNow.maxZoom())
                     val g = z / zoom
                     val c = Offset(size.width / 2f, size.height / 2f)
                     pan = (centroid - c) * (1f - g) + pan * g + panChange
@@ -479,7 +482,7 @@ private fun RouteView(
 private fun MapButton(label: String, onClick: () -> Unit) {
     Box(
         Modifier.width(44.dp).height(44.dp)
-            .background(LeanTrackColors.ScreenBackground.copy(alpha = 0.8f), RoundedCornerShape(10.dp))
+            .glass(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -513,6 +516,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(LeanTrackColors.ScreenBackground)
+            .ambientGlow()
             .safeDrawingPadding()
             .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -558,6 +562,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
                     .background(LeanTrackColors.GaugeTrack)
+                    .glassRim(RoundedCornerShape(16.dp))
             ) {
                 RouteView(
                     points = ride.points,
@@ -573,7 +578,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
                     fontSize = 10.sp,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .background(LeanTrackColors.ScreenBackground.copy(alpha = 0.6f))
+                        .glass(RoundedCornerShape(8.dp), 0.8f)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }

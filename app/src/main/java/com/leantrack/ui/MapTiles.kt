@@ -78,6 +78,9 @@ internal class MapProjection(
 
     fun at(i: Int) = Offset(xs[i], ys[i])
 
+    /** Lowest zoom: out to a thin strip of the whole world. */
+    fun minZoom(): Float = if (baseScale <= 0.0) 1f else min(1f, (60.0 / baseScale).toFloat())
+
     /** Highest zoom that keeps map tiles sensible. */
     fun maxZoom(): Float = if (baseScale <= 0.0) 1f else max(1f, min(64f, (2.5e8 / baseScale).toFloat()))
 
@@ -90,7 +93,7 @@ internal class MapProjection(
 
     fun tiles(): List<Tile> {
         if (scale <= 0.0) return emptyList()
-        val z = floor(log2(scale / 192.0)).toInt().coerceIn(2, 18)
+        val z = floor(log2(scale / 192.0)).toInt().coerceIn(0, 18)
         val n = 1 shl z
         val size = (scale / n).toFloat()
         val tx0 = floor(left * n).toInt()

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.leantrack.ride.RideConfig
+import com.leantrack.ui.theme.ambientGlow
 import com.leantrack.ride.RideRecorder
 import com.leantrack.ride.RideStore
 import com.leantrack.ui.HistoryScreen
@@ -231,6 +232,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                 Modifier
                     .fillMaxSize()
                     .background(LeanTrackColors.ScreenBackground)
+                    .ambientGlow()
                     .safeDrawingPadding()
                     .padding(20.dp),
                 verticalArrangement = Arrangement.SpaceEvenly,
