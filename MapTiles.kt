@@ -1,0 +1,138 @@
+package com.leantrack.ui
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
+import android.util.LruCache
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.leantrack.ride.RidePoint
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import kotlin.math.*
+
+private fun worldX(lon: Double) = (lon + 180.0) / 360.0
+
+private fun worldY(lat: Double): Double {
+    val s = sin(Math.toRadians(lat.coerceIn(-85.0511, 85.0511)))
+    return 0.5 - ln((1 + s) / (1 - s)) / (4 * PI)
+}
+
+internal class Tile(val z: Int, val x: Int, val y: Int, val at: Offset, val size: Float)
+
+/** Web Mercator projection fitted to the box, so the route lines up with OpenStreetMap tiles behind it. */
+internal class MapProjection(points: List<RidePoint>, private val width: Float, private val height: Float, pad: Float) {
+    private val xs = FloatArray(points.size)
+    private val ys = FloatArray(points.size)
+    private var scale = 0.0
+    private var left = 0.0
+    private var top = 0.0
+
+    init {
+        val n = points.size
+        if (n > 0 && width > 2f * pad && height > 2f * pad) {
+            val wx = DoubleArray(n) { worldX(points[it].lon) }
+            val wy = DoubleArray(n) { worldY(points[it].lat) }
+            val spanX = max(wx.max() - wx.min(), MIN_SPAN)
+            val spanY = max(wy.max() - wy.min(), MIN_SPAN)
+            scale = min((width - 2f * pad) / spanX, (height - 2f * pad) / spanY)
+            left = (wx.max() + wx.min()) / 2 - width / 2 / scale
+            top = (wy.max() + wy.min()) / 2 - height / 2 / scale
+            for (i in 0 until n) {
+                xs[i] = ((wx[i] - left) * scale).toFloat()
+                ys[i] = ((wy[i] - top) * scale).toFloat()
+            }
+        }
+    }
+
+    fun at(i: Int) = Offset(xs[i], ys[i])
+
+    fun tiles(): List<Tile> {
+        if (scale <= 0.0) return emptyList()
+        val z = floor(log2(scale / 192.0)).toInt().coerceIn(2, 18)
+        val n = 1 shl z
+        val size = (scale / n).toFloat()
+        val tx0 = floor(left * n).toInt()
+        val tx1 = floor((left + width / scale) * n).toInt()
+        val ty0 = max(floor(top * n).toInt(), 0)
+        val ty1 = min(floor((top + height / scale) * n).toInt(), n - 1)
+        return buildList {
+            for (ty in ty0..ty1) for (tx in tx0..tx1) {
+                val at = Offset(((tx.toDouble() / n - left) * scale).toFloat(), ((ty.toDouble() / n - top) * scale).toFloat())
+                add(Tile(z, ((tx % n) + n) % n, ty, at, size))
+            }
+        }
+    }
+
+    private companion object {
+        const val MIN_SPAN = 7.5e-7 // about 30 m
+    }
+}
+
+/** Loads OpenStreetMap tiles in the background and keeps them on disk, so a ride's map works offline after the first view. */
+internal object TileCache {
+    private val memory = LruCache<String, ImageBitmap>(48)
+    private val pending = HashSet<String>()
+    private val pool = Executors.newFixedThreadPool(3)
+    private val main = Handler(Looper.getMainLooper())
+
+    /** Bumped when a tile arrives, so drawing code that reads it redraws. */
+    val version = mutableIntStateOf(0)
+
+    fun get(ctx: Context, t: Tile): ImageBitmap? {
+        val key = "${t.z}/${t.x}/${t.y}"
+        memory.get(key)?.let { return it }
+        synchronized(pending) { if (!pending.add(key)) return null }
+        val dir = File(ctx.applicationContext.cacheDir, "tiles")
+        pool.execute {
+            try {
+                val file = File(dir, "$key.png")
+                if (!file.exists()) download(t, file)
+                val bmp = BitmapFactory.decodeFile(file.path)
+                if (bmp == null) {
+                    file.delete()
+                } else {
+                    memory.put(key, bmp.asImageBitmap())
+                    main.post { version.intValue++ }
+                }
+            } catch (_: Exception) {
+            } finally {
+                synchronized(pending) { pending.remove(key) }
+            }
+        }
+        return null
+    }
+
+    private fun download(t: Tile, file: File) {
+        file.parentFile?.mkdirs()
+        val c = URL("https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png").openConnection() as HttpURLConnection
+        c.setRequestProperty("User-Agent", "LeanTrack/1.0 (personal ride logger)")
+        c.connectTimeout = 8000
+        c.readTimeout = 8000
+        try {
+            if (c.responseCode != 200) return
+            val tmp = File(file.path + ".tmp")
+            c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+            tmp.renameTo(file)
+        } finally {
+            c.disconnect()
+        }
+    }
+}
+
+internal fun DrawScope.drawTiles(ctx: Context, tiles: List<Tile>) {
+    if (TileCache.version.intValue < 0) return
+    for (t in tiles) {
+        val img = TileCache.get(ctx, t) ?: continue
+        val s = ceil(t.size).toInt() + 1
+        drawImage(img, dstOffset = IntOffset(t.at.x.roundToInt(), t.at.y.roundToInt()), dstSize = IntSize(s, s))
+    }
+}
