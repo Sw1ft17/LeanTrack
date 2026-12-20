@@ -331,8 +331,10 @@ private fun RouteView(
     val pad = with(LocalDensity.current) { 28.dp.toPx() }
     val topKmh = remember(points) { points.maxOfOrNull { it.kmh } ?: 0f }
     val proj = remember(points, boxSize, pad) {
-        RouteProjection(points, boxSize.width.toFloat(), boxSize.height.toFloat(), pad)
+        MapProjection(points, boxSize.width.toFloat(), boxSize.height.toFloat(), pad)
     }
+    val ctx = LocalContext.current
+    val tiles = remember(proj) { proj.tiles() }
     Canvas(
         modifier
             .onSizeChanged { boxSize = it }
@@ -352,8 +354,12 @@ private fun RouteView(
                 }
             }
     ) {
+        drawTiles(ctx, tiles)
         if (points.size < 2) return@Canvas
         val stroke = 5.dp.toPx()
+        for (i in 0 until points.size - 1) {
+            drawLine(LeanTrackColors.ScreenBackground.copy(alpha = 0.85f), proj.at(i), proj.at(i + 1), strokeWidth = stroke + 4.dp.toPx(), cap = StrokeCap.Round)
+        }
         for (i in 0 until points.size - 1) {
             val color = when (mode) {
                 HeatMode.LEAN -> leanColorFor(points[i + 1].lean)
@@ -431,6 +437,15 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
                     selected = selected,
                     onSelect = { selected = it },
                     modifier = Modifier.fillMaxSize()
+                )
+                Text(
+                    "© OpenStreetMap contributors",
+                    color = LeanTrackColors.CrispWhite,
+                    fontSize = 10.sp,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .background(LeanTrackColors.ScreenBackground.copy(alpha = 0.6f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
             val sel = selected
