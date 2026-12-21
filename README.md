@@ -1,28 +1,49 @@
 # LeanTrack
 
-An Android app for tracking motorcycle lean angles, speed, and ride telemetry—built with Kotlin and designed for clean, high-contrast glanceability on the road.
+Motorcycle lean angle and speed telemetry for Android. Mount your phone on the bars, calibrate, and ride: LeanTrack shows how far you're leaning, how fast you're going and where you've been, then keeps every ride so you can look at your peak lean and top speed on a map.
 
-[![Build Status](https://github.com/Sw1ft17/LeanTrack/actions/workflows/<your-workflow-file>.yml/badge.svg)](https://github.com/Sw1ft17/LeanTrack/actions)
-[![Latest Release](https://img.shields.io/github/v/release/Sw1ft17/LeanTrack?label=Download)](https://github.com/Sw1ft17/LeanTrack/releases/latest)
+> **Status: alpha (v0.0.1a1).** Lean angle has not yet been checked against real riding at speed. Treat the numbers as experimental, and read them after you stop, not while you ride.
 
 ## Features
 
-- **Live Telemetry:** Real-time lean angle and speed readout with a dark UI optimized for riding conditions.
-- **Color-Coded Lean Thresholds:** Visual cues across lean zones (`0°–29°` cyan, `30°–44°` amber, `45°+` orange-red).
-- **Ride History & Map Tiles:** Review past rides with route maps and ride detail breakdowns.
-- **Automated Builds:** Compiled via GitHub Actions.
+- **Live lean gauge** with left/right, an UPRIGHT dead zone, and MAX L / MAX R markers on the arc
+- **Calibration** for any phone mount: bike upright, screen facing you, hold still for 2 seconds. Saved on the device
+- **GPS speed** in km/h
+- **Live map** on the main screen: follows you with a heading arrow, shows the ride trail coloured by lean, zooms out as you speed up. Drag to pan, pinch to zoom, **FIT** to snap back
+- **Ride recording**: start and stop by hand, **starts automatically above 15 km/h**, **stops automatically after 3 minutes stopped** (the idle time is trimmed off). Very short rides are not saved
+- **Ride history** with personal-best badges, and a ride detail screen with top speed, distance, time, average speed, max left and max right
+- **Route map** for each ride, coloured by lean or by speed, with peak lean and peak speed markers, a legend and a scale bar
+- Dark, high-contrast, glass-style interface built for glanceable use on a handlebar mount
 
-## Download & Install
+## How lean is measured
 
-1. Go to the [Releases](https://github.com/Sw1ft17/LeanTrack/releases/latest) page.
-2. Download the latest `.apk` file under **Assets**.
-3. Open the APK on your Android device (you may need to allow **Install from unknown sources**).
+Lean comes from the gyroscope, which is fast and smooth but drifts. It is corrected by the accelerometer when you are stopped, and by GPS speed plus turn rate when you are moving. An accelerometer on its own reads close to zero in a steady corner, so it can't be used alone on a bike.
 
-> **Note:** Mount your phone securely and never interact with the screen while riding.
+## Install
 
-## Building from Source
+LeanTrack is sideloaded. Download the APK from the latest release (or the build artifact in GitHub Actions), allow installs from your browser, and open it. Grant **precise location** and notifications when asked.
 
-```bash
-git clone [https://github.com/Sw1ft17/LeanTrack.git](https://github.com/Sw1ft17/LeanTrack.git)
-cd LeanTrack
-./gradlew assembleDebug
+## Build from source
+
+- Kotlin, Jetpack Compose, minSdk 26, no third-party libraries
+- Built by GitHub Actions (`.github/workflows/build.yml`)
+- Optional secret `CARTO_KEY` enables CARTO's dark map tiles. Without it the app falls back to darkened OpenStreetMap tiles
+
+## Known limitations
+
+- Lean accuracy still to be validated on real rides
+- Auto-start and auto-stop only work while the app is open
+- Metric units only for now
+- No export, settings screen or multiplayer yet
+
+## Roadmap
+
+Settings and units, GPS filtering and crash recovery, lean and speed timeline chart, landscape handlebar mode, bike profiles, shareable ride cards, GPX and CSV export, diagnostics, live crews.
+
+## Credits
+
+Map data © OpenStreetMap contributors. Map tiles © CARTO.
+
+## Safety
+
+LeanTrack is alpha software and not a safety device. Don't operate it while riding.
