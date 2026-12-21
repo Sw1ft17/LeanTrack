@@ -573,7 +573,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
                     modifier = Modifier.fillMaxSize()
                 )
                 Text(
-                    "© OpenStreetMap contributors",
+                    MapAttribution,
                     color = LeanTrackColors.CrispWhite,
                     fontSize = 10.sp,
                     modifier = Modifier

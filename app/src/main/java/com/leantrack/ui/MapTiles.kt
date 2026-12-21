@@ -33,6 +33,16 @@ private val DarkTiles = ColorFilter.colorMatrix(
     )
 )
 
+private val cartoKey: String = com.leantrack.BuildConfig.CARTO_KEY
+private val useCarto = cartoKey.isNotBlank()
+
+/** Credit line the tile providers require on the map. */
+internal val MapAttribution = if (useCarto) "© OpenStreetMap contributors © CARTO" else "© OpenStreetMap contributors"
+
+private fun tileUrl(t: Tile) =
+    if (useCarto) "https://basemaps.cartocdn.com/rastertiles/dark_all/${t.z}/${t.x}/${t.y}.png?key=$cartoKey"
+    else "https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png"
+
 private fun worldX(lon: Double) = (lon + 180.0) / 360.0
 
 private fun worldY(lat: Double): Double {
@@ -130,7 +140,7 @@ internal object TileCache {
         val key = "${t.z}/${t.x}/${t.y}"
         memory.get(key)?.let { return it }
         synchronized(pending) { if (!pending.add(key)) return null }
-        val dir = File(ctx.applicationContext.cacheDir, "tiles-osm")
+        val dir = File(ctx.applicationContext.cacheDir, if (useCarto) "tiles-carto-dark" else "tiles-osm")
         pool.execute {
             try {
                 val file = File(dir, "$key.png")
@@ -154,7 +164,7 @@ internal object TileCache {
 
     private fun download(t: Tile, file: File) {
         file.parentFile?.mkdirs()
-        val c = URL("https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png").openConnection() as HttpURLConnection
+        val c = URL(tileUrl(t)).openConnection() as HttpURLConnection
         c.setRequestProperty("User-Agent", "LeanTrack/0.0.1 (com.leantrack; Android; personal ride logger)")
         c.connectTimeout = 8000
         c.readTimeout = 8000
@@ -174,6 +184,6 @@ internal fun DrawScope.drawTiles(ctx: Context, tiles: List<Tile>) {
     for (t in tiles) {
         val img = TileCache.get(ctx, t) ?: continue
         val s = ceil(t.size).toInt() + 1
-        drawImage(img, dstOffset = IntOffset(t.at.x.roundToInt(), t.at.y.roundToInt()), dstSize = IntSize(s, s), colorFilter = DarkTiles)
+        drawImage(img, dstOffset = IntOffset(t.at.x.roundToInt(), t.at.y.roundToInt()), dstSize = IntSize(s, s), colorFilter = if (useCarto) null else DarkTiles)
     }
 }
