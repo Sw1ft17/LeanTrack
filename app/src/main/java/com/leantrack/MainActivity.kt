@@ -1,5 +1,8 @@
 package com.leantrack
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import com.leantrack.ui.LiveMapState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import com.leantrack.ui.theme.glass
@@ -236,9 +239,10 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         // Indicator color follows the size of the lean. Stays cyan until calibrated.
         val leanColor by animatedLeanColor(if (calibrated && !calibrating) lean else 0f)
         val trail = remember(RideRecorder.pointCount) { RideRecorder.trail().takeLast(400) }
+        val mapState = remember { LiveMapState() }
 
         Box(Modifier.fillMaxSize().background(LeanTrackColors.ScreenBackground)) {
-            LiveMap(fix, kmh, trail, Modifier.fillMaxSize())
+            LiveMap(fix, kmh, trail, mapState, Modifier.fillMaxSize())
             Column(
                 Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -250,9 +254,13 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                         color = if (recording) LeanTrackColors.ApexOrangeRed else LeanTrackColors.UnitLabel,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.glass(CircleShape, 2.2f).padding(horizontal = 14.dp, vertical = 9.dp)
+                        modifier = Modifier.glass(CircleShape, 2.2f).blockTouches().padding(horizontal = 14.dp, vertical = 9.dp)
                     )
                     Spacer(Modifier.weight(1f))
+                    if (!mapState.following) {
+                        LeanSecondaryButton(onClick = { mapState.recenter() }, modifier = Modifier.height(42.dp), strength = 2.2f) { Text("FIT") }
+                        Spacer(Modifier.width(8.dp))
+                    }
                     LeanSecondaryButton(
                         onClick = { screen = Screen.History },
                         modifier = Modifier.height(42.dp),
@@ -261,7 +269,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                 }
                 Spacer(Modifier.height(10.dp))
                 Column(
-                    Modifier.glass(RoundedCornerShape(24.dp), 2.2f).padding(horizontal = 28.dp, vertical = 8.dp),
+                    Modifier.glass(RoundedCornerShape(24.dp), 2.2f).blockTouches().padding(horizontal = 28.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(kmh?.toString() ?: "--", color = LeanTrackColors.SpeedReadout, fontSize = 72.sp, fontWeight = FontWeight.Bold)
@@ -269,7 +277,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                 }
                 Spacer(Modifier.weight(1f))
                 Column(
-                    Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), 2.4f).padding(16.dp),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), 2.4f).blockTouches().padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -325,6 +333,12 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                         modifier = Modifier.fillMaxWidth().height(56.dp)
                     ) { Text(if (recording) "Stop ride" else "Start ride") }
                 }
+                Text(
+                    "LeanTrack v${BuildConfig.VERSION_NAME}",
+                    color = LeanTrackColors.UnitLabel.copy(alpha = 0.7f),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
             }
         }
     }
@@ -341,3 +355,6 @@ private fun StatReadout(label: String, degrees: Int) {
         fontSize = 22.sp
     )
 }
+
+/** Stops map gestures from passing through a panel to the map underneath. */
+private fun Modifier.blockTouches(): Modifier = pointerInput(Unit) { detectTapGestures { } }

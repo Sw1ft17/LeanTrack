@@ -467,8 +467,6 @@ private fun RouteView(
     }
     Legend(mode, Modifier.align(Alignment.TopStart).padding(8.dp))
     Column(Modifier.align(Alignment.CenterEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MapButton("+") { zoomBy(2f) }
-        MapButton("−") { zoomBy(0.5f) }
         MapButton("FIT") { zoom = 1f; pan = Offset.Zero }
     }
     ScaleBar(proj.metersPerPixel(), Modifier.align(Alignment.BottomStart).padding(8.dp))

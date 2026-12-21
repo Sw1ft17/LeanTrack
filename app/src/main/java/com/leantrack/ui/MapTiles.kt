@@ -248,12 +248,13 @@ internal class FollowProjection(
     zoom: Double,
     private val width: Float,
     private val height: Float,
+    anchorX: Float,
     anchorY: Float
 ) {
     private val scale = 384.0 * 2.0.pow(zoom)
     private val cx = worldX(lon)
     private val cy = worldY(lat)
-    private val ax = width / 2.0
+    private val ax = anchorX.toDouble()
     private val ay = anchorY.toDouble()
 
     fun at(lat: Double, lon: Double) =
