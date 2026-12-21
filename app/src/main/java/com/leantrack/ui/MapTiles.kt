@@ -125,9 +125,9 @@ internal class MapProjection(
 
 /** Loads OpenStreetMap tiles in the background and keeps them on disk, so a ride's map works offline after the first view. */
 internal object TileCache {
-    private val memory = LruCache<String, ImageBitmap>(48)
+    private val memory = LruCache<String, ImageBitmap>(160)
     private val pending = HashSet<String>()
-    private val pool = Executors.newFixedThreadPool(3)
+    private val pool = Executors.newFixedThreadPool(8)
     private val main = Handler(Looper.getMainLooper())
 
     /** Bumped when a tile arrives, so drawing code that reads it redraws. */
@@ -136,6 +136,13 @@ internal object TileCache {
     /** Counts failed tile downloads, so the map can say when it can't load. */
     val failures = mutableIntStateOf(0)
 
+    /** Tiles the latest frame needs. Queued downloads for anything else are skipped. */
+    @Volatile
+    var wanted: Set<String> = emptySet()
+
+    /** A tile that is already in memory, without starting a download. */
+    fun peek(z: Int, x: Int, y: Int): ImageBitmap? = memory.get("$z/$x/$y")
+
     fun get(ctx: Context, t: Tile): ImageBitmap? {
         val key = "${t.z}/${t.x}/${t.y}"
         memory.get(key)?.let { return it }
@@ -143,6 +150,7 @@ internal object TileCache {
         val dir = File(ctx.applicationContext.cacheDir, if (useCarto) "tiles-carto-dark" else "tiles-osm")
         pool.execute {
             try {
+                if (key !in wanted) return@execute
                 val file = File(dir, "$key.png")
                 if (!file.exists()) download(t, file)
                 val bmp = BitmapFactory.decodeFile(file.path)
@@ -181,9 +189,75 @@ internal object TileCache {
 
 internal fun DrawScope.drawTiles(ctx: Context, tiles: List<Tile>) {
     if (TileCache.version.intValue < 0) return
+    val keys = HashSet<String>()
     for (t in tiles) {
-        val img = TileCache.get(ctx, t) ?: continue
-        val s = ceil(t.size).toInt() + 1
-        drawImage(img, dstOffset = IntOffset(t.at.x.roundToInt(), t.at.y.roundToInt()), dstSize = IntSize(s, s), colorFilter = if (useCarto) null else DarkTiles)
+        keys.add("${t.z}/${t.x}/${t.y}")
+        if (t.z >= 2) keys.add("${t.z - 2}/${t.x shr 2}/${t.y shr 2}")
     }
+    TileCache.wanted = keys
+    // One coarse tile covers 16 fine ones, so ask for those first: the map shows something almost at once.
+    for (t in tiles) {
+        if (t.z >= 2 && TileCache.peek(t.z, t.x, t.y) == null) {
+            TileCache.get(ctx, Tile(t.z - 2, t.x shr 2, t.y shr 2, Offset.Zero, 0f))
+        }
+    }
+    val filter = if (useCarto) null else DarkTiles
+    for (t in tiles) {
+        val dst = IntOffset(t.at.x.roundToInt(), t.at.y.roundToInt())
+        val s = ceil(t.size).toInt() + 1
+        val img = TileCache.get(ctx, t)
+        if (img != null) {
+            drawImage(img, dstOffset = dst, dstSize = IntSize(s, s), colorFilter = filter)
+            continue
+        }
+        // Not here yet: stretch a lower-zoom tile we already have, so there are no blank blocks.
+        for (up in 1..3) {
+            if (t.z - up < 0) break
+            val parent = TileCache.peek(t.z - up, t.x shr up, t.y shr up) ?: continue
+            val n = 1 shl up
+            val sw = parent.width / n
+            val sh = parent.height / n
+            val sx = (t.x - ((t.x shr up) shl up)) * sw
+            val sy = (t.y - ((t.y shr up) shl up)) * sh
+            drawImage(parent, srcOffset = IntOffset(sx, sy), srcSize = IntSize(sw, sh), dstOffset = dst, dstSize = IntSize(s, s), colorFilter = filter)
+            break
+        }
+    }
+}
+
+internal fun computeTiles(left: Double, top: Double, width: Float, height: Float, scale: Double): List<Tile> {
+    val z = floor(log2(scale / 192.0)).toInt().coerceIn(0, 18)
+    val n = 1 shl z
+    val size = (scale / n).toFloat()
+    val tx0 = floor(left * n).toInt()
+    val tx1 = floor((left + width / scale) * n).toInt()
+    val ty0 = max(floor(top * n).toInt(), 0)
+    val ty1 = min(floor((top + height / scale) * n).toInt(), n - 1)
+    return buildList {
+        for (ty in ty0..ty1) for (tx in tx0..tx1) {
+            val at = Offset(((tx.toDouble() / n - left) * scale).toFloat(), ((ty.toDouble() / n - top) * scale).toFloat())
+            add(Tile(z, ((tx % n) + n) % n, ty, at, size))
+        }
+    }
+}
+
+/** Map that stays centred on the rider (a little above the middle), at a street zoom that eases out with speed. */
+internal class FollowProjection(
+    lat: Double,
+    lon: Double,
+    zoom: Double,
+    private val width: Float,
+    private val height: Float,
+    anchorY: Float
+) {
+    private val scale = 384.0 * 2.0.pow(zoom)
+    private val cx = worldX(lon)
+    private val cy = worldY(lat)
+    private val ax = width / 2.0
+    private val ay = anchorY.toDouble()
+
+    fun at(lat: Double, lon: Double) =
+        Offset(((worldX(lon) - cx) * scale + ax).toFloat(), ((worldY(lat) - cy) * scale + ay).toFloat())
+
+    fun tiles(): List<Tile> = computeTiles(cx - ax / scale, cy - ay / scale, width, height, scale)
 }

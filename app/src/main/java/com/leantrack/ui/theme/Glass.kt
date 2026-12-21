@@ -24,7 +24,7 @@ private fun rim(strength: Float) = Brush.linearGradient(
 /** Frosted-glass surface: smoked base, soft top-lit tint and a specular rim. */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp), strength: Float = 1f): Modifier = this
     .clip(shape)
-    .background(Color.Black.copy(alpha = 0.28f * strength))
+    .background(Color.Black.copy(alpha = (0.28f * strength).coerceAtMost(0.85f)))
     .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f * strength), Color.White.copy(alpha = 0.04f * strength))))
     .border(1.dp, rim(strength), shape)
 

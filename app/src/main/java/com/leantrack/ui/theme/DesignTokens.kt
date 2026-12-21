@@ -137,47 +137,6 @@ object LeanTrackButtons {
     }
 }
 
-/** Primary button with the pressed state wired up. Same size and shape as a stock Material button. */
-@Composable
-fun LeanPrimaryButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit
-) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    Button(
-        onClick = onClick,
-        modifier = modifier.glassSheen(CircleShape),
-        enabled = enabled,
-        colors = LeanTrackButtons.primary(pressed),
-        interactionSource = source,
-        content = content
-    )
-}
-
-/** Secondary (outlined) button with the pressed state wired up. */
-@Composable
-fun LeanSecondaryButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit
-) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier.glass(CircleShape, if (enabled) 1f else 0.5f),
-        enabled = enabled,
-        colors = LeanTrackButtons.secondary(pressed),
-        border = null,
-        interactionSource = source,
-        content = content
-    )
-}
-
 /** Pass to MaterialTheme(colorScheme = LeanTrackColorScheme) so Material defaults match the palette. */
 val LeanTrackColorScheme: ColorScheme = darkColorScheme(
     primary = LeanTrackColors.ApexOrangeRed,

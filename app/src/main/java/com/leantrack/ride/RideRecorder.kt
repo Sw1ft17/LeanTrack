@@ -1,5 +1,6 @@
 package com.leantrack.ride
 
+import androidx.compose.runtime.mutableIntStateOf
 import android.content.Context
 import android.content.Intent
 import android.location.Location
@@ -34,6 +35,13 @@ object RideRecorder {
     var recording by mutableStateOf(false)
         private set
 
+    /** Changes whenever a point is added, so the live map can redraw the trail. */
+    var pointCount by mutableIntStateOf(0)
+        private set
+
+    /** The points recorded so far in the current ride. */
+    fun trail(): List<RidePoint> = points.toList()
+
     /** Start time of the ride being recorded (also its id), or null when idle. */
     var activeId: Long? = null
         private set
@@ -55,6 +63,7 @@ object RideRecorder {
     fun start(ctx: Context) {
         if (recording) return
         points.clear()
+        pointCount = 0
         hasLean = false
         winHi = 0f
         winLo = 0f
@@ -106,6 +115,7 @@ object RideRecorder {
         }
         val p = RidePoint(t, loc.latitude, loc.longitude, kmh, takeLean())
         points.add(p)
+        pointCount = points.size
         part?.let { w ->
             try {
                 w.write(RideStore.pointLine(p))
@@ -144,6 +154,7 @@ object RideRecorder {
         }
         val done = points.toList()
         points.clear()
+        pointCount = 0
         if (done.size < MIN_POINTS) {
             RideStore.partFile(ctx, id).delete()
             return null

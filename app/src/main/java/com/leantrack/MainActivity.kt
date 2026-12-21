@@ -1,5 +1,10 @@
 package com.leantrack
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import com.leantrack.ui.theme.glass
+import com.leantrack.ui.LiveMap
+import com.leantrack.ui.LiveFix
 import android.Manifest
 import android.content.pm.PackageManager
 import android.hardware.Sensor
@@ -65,6 +70,8 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
     private var maxL by mutableFloatStateOf(0f)
     private var maxR by mutableFloatStateOf(0f)
     private var kmh by mutableStateOf<Int?>(null)
+    private var fix by mutableStateOf<LiveFix?>(null)
+    private var lastBearing: Float? = null
     private var calibrating by mutableStateOf(false)
     private var calibrated by mutableStateOf(false)
     private var screen by mutableStateOf<Screen>(Screen.Dashboard)
@@ -201,6 +208,8 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     override fun onLocationChanged(location: Location) {
+        if (location.hasBearing() && location.speed > 1.5f) lastBearing = location.bearing
+        fix = LiveFix(location.latitude, location.longitude, lastBearing)
         if (!location.hasSpeed()) return
         engine.speed = location.speed
         engine.speedAt = SystemClock.elapsedRealtime()
@@ -226,103 +235,96 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         }
         // Indicator color follows the size of the lean. Stays cyan until calibrated.
         val leanColor by animatedLeanColor(if (calibrated && !calibrating) lean else 0f)
+        val trail = remember(RideRecorder.pointCount) { RideRecorder.trail().takeLast(400) }
 
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(LeanTrackColors.ScreenBackground)) {
+            LiveMap(fix, kmh, trail, Modifier.fillMaxSize())
             Column(
-                Modifier
-                    .fillMaxSize()
-                    .background(LeanTrackColors.ScreenBackground)
-                    .ambientGlow()
-                    .safeDrawingPadding()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.SpaceEvenly,
+                Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        kmh?.toString() ?: "--",
-                        color = LeanTrackColors.SpeedReadout,
-                        fontSize = 104.sp,
-                        fontWeight = FontWeight.Bold
+                        if (recording) "●  REC  ${formatClock(RideRecorder.elapsedMs(now))}"
+                        else if (kmh == null) "Waiting for GPS" else "GPS locked",
+                        color = if (recording) LeanTrackColors.ApexOrangeRed else LeanTrackColors.UnitLabel,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.glass(CircleShape, 2.2f).padding(horizontal = 14.dp, vertical = 9.dp)
                     )
-                    Text(
-                        if (kmh == null) "km/h (waiting for GPS)" else "km/h",
-                        color = LeanTrackColors.UnitLabel
-                    )
-                }
-                Box(Modifier.fillMaxWidth().aspectRatio(1.8f), contentAlignment = Alignment.BottomCenter) {
-                    Canvas(Modifier.matchParentSize()) {
-                        val w = 18.dp.toPx()
-                        val radius = min(size.width / 2, size.height) - w
-                        val c = Offset(size.width / 2, size.height - w)
-                        val topLeft = c - Offset(radius, radius)
-                        val box = Size(radius * 2, radius * 2)
-                        val style = Stroke(w, cap = StrokeCap.Round)
-                        drawArc(LeanTrackColors.GaugeTrack, 180f, 180f, false, topLeft, box, style = style)
-                        drawArc(leanColor, 270f, lean.coerceIn(-60f, 60f) * 1.5f, false, topLeft, box, style = style)
-                        for (mark in floatArrayOf(-maxL, maxR)) {
-                            val a = (270f + mark.coerceIn(-60f, 60f) * 1.5f) * PI.toFloat() / 180f
-                            val dir = Offset(cos(a), sin(a))
-                            drawLine(LeanTrackColors.GaugeTicks, c + dir * (radius - w), c + dir * (radius + w), 4.dp.toPx())
-                        }
-                    }
-                    Text(
-                        "${abs(lean).roundToInt()}°",
-                        color = LeanTrackColors.LeanReadout,
-                        fontSize = 88.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                }
-                Text(
-                    when {
-                        calibrating -> "HOLD STILL…"
-                        !calibrated -> "TAP CALIBRATE"
-                        abs(lean) < 2f -> "UPRIGHT"
-                        lean > 0f -> "RIGHT"
-                        else -> "LEFT"
-                    },
-                    color = leanColor, fontSize = 22.sp, fontWeight = FontWeight.Bold
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    StatReadout("MAX L", maxL.roundToInt())
-                    StatReadout("MAX R", maxR.roundToInt())
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LeanPrimaryButton(
-                        onClick = { maxL = 0f; maxR = 0f; engine.calibrate(); calibrating = true },
-                        modifier = Modifier.weight(1f).height(60.dp)
-                    ) { Text("Calibrate") }
-                    LeanSecondaryButton(
-                        onClick = { maxL = 0f; maxR = 0f },
-                        modifier = Modifier.weight(1f).height(60.dp)
-                    ) { Text("Reset max") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (recording) {
-                        LeanPrimaryButton(
-                            onClick = { toggleRide() },
-                            modifier = Modifier.weight(1f).height(60.dp)
-                        ) { Text("Stop ride") }
-                    } else {
-                        LeanSecondaryButton(
-                            onClick = { toggleRide() },
-                            modifier = Modifier.weight(1f).height(60.dp)
-                        ) { Text("Start ride") }
-                    }
+                    Spacer(Modifier.weight(1f))
                     LeanSecondaryButton(
                         onClick = { screen = Screen.History },
-                        modifier = Modifier.weight(1f).height(60.dp)
+                        modifier = Modifier.height(42.dp),
+                        strength = 2.2f
                     ) { Text("History") }
                 }
-            }
-            if (recording) {
-                Text(
-                    "●  REC  ${formatClock(RideRecorder.elapsedMs(now))}",
-                    color = LeanTrackColors.ApexOrangeRed,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(20.dp)
-                )
+                Spacer(Modifier.height(10.dp))
+                Column(
+                    Modifier.glass(RoundedCornerShape(24.dp), 2.2f).padding(horizontal = 28.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(kmh?.toString() ?: "--", color = LeanTrackColors.SpeedReadout, fontSize = 72.sp, fontWeight = FontWeight.Bold)
+                    Text("km/h", color = LeanTrackColors.UnitLabel)
+                }
+                Spacer(Modifier.weight(1f))
+                Column(
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), 2.4f).padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(2.2f), contentAlignment = Alignment.BottomCenter) {
+                        Canvas(Modifier.matchParentSize()) {
+                            val w = 14.dp.toPx()
+                            val radius = min(size.width / 2, size.height) - w
+                            val c = Offset(size.width / 2, size.height - w)
+                            val topLeft = c - Offset(radius, radius)
+                            val box = Size(radius * 2, radius * 2)
+                            val style = Stroke(w, cap = StrokeCap.Round)
+                            drawArc(LeanTrackColors.GaugeTrack, 180f, 180f, false, topLeft, box, style = style)
+                            drawArc(leanColor, 270f, lean.coerceIn(-60f, 60f) * 1.5f, false, topLeft, box, style = style)
+                            for (mark in floatArrayOf(-maxL, maxR)) {
+                                val a = (270f + mark.coerceIn(-60f, 60f) * 1.5f) * PI.toFloat() / 180f
+                                val dir = Offset(cos(a), sin(a))
+                                drawLine(LeanTrackColors.GaugeTicks, c + dir * (radius - w), c + dir * (radius + w), 4.dp.toPx())
+                            }
+                        }
+                        Text(
+                            "${abs(lean).roundToInt()}°",
+                            color = LeanTrackColors.LeanReadout,
+                            fontSize = 64.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                    Text(
+                        when {
+                            calibrating -> "HOLD STILL…"
+                            !calibrated -> "TAP CALIBRATE"
+                            abs(lean) < 2f -> "UPRIGHT"
+                            lean > 0f -> "RIGHT"
+                            else -> "LEFT"
+                        },
+                        color = leanColor, fontSize = 20.sp, fontWeight = FontWeight.Bold
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        StatReadout("MAX L", maxL.roundToInt())
+                        StatReadout("MAX R", maxR.roundToInt())
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LeanSecondaryButton(
+                            onClick = { maxL = 0f; maxR = 0f; engine.calibrate(); calibrating = true },
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Calibrate") }
+                        LeanSecondaryButton(
+                            onClick = { maxL = 0f; maxR = 0f },
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Reset max") }
+                    }
+                    LeanPrimaryButton(
+                        onClick = { toggleRide() },
+                        modifier = Modifier.fillMaxWidth().height(56.dp)
+                    ) { Text(if (recording) "Stop ride" else "Start ride") }
+                }
             }
         }
     }
