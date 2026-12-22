@@ -1,13 +1,13 @@
 plugins {
-    id("com.android.application") version "8.9.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.4.21" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21" apply false
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
     namespace = "com.leantrack"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.leantrack"
@@ -47,6 +47,15 @@ android {
 }
 
 kotlin { jvmToolchain(17) }
+
+configurations.configureEach {
+    // lifecycle-runtime-compose-android 2.11.0 (pulled transitively) requires AGP 9.1.0+ and compileSdk 37+.
+    // Pin to 2.8.7 to stay aligned with compose-bom:2024.12.01, AGP 8.9.1, and compileSdk 36.
+    resolutionStrategy.force(
+        "androidx.lifecycle:lifecycle-runtime-compose:2.8.7",
+        "androidx.lifecycle:lifecycle-runtime-compose-android:2.8.7"
+    )
+}
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
