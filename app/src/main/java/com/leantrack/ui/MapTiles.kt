@@ -187,7 +187,8 @@ internal object TileCache {
                 if (key !in wanted) return@execute
                 val file = File(dir, "$key.png")
                 if (!file.exists()) download(t, file)
-                val decoded = BitmapFactory.decodeFile(file.path)\n                val bmp = if (decoded != null && useCarto) applyLeanTrackMapSkin(decoded) else decoded
+                val decoded = BitmapFactory.decodeFile(file.path)
+                val bmp = if (decoded != null && useCarto) applyLeanTrackMapSkin(decoded) else decoded
                 if (bmp == null) {
                     file.delete()
                 } else {
