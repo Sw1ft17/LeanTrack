@@ -23,7 +23,7 @@ val LocalGlassTilt = compositionLocalOf { 0f }
 
 /** Frosted, translucent telemetry surface: lets the map softly show through while keeping text legible. */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp), strength: Float = 1f): Modifier =
-    this.graphicsLayer { shadowElevation = 12.dp.toPx(); shape = shape; clip = false }
+    this.graphicsLayer { shadowElevation = 12.dp.toPx(); clip = false }
         .clip(shape)
         .background(
             Brush.verticalGradient(
@@ -54,7 +54,7 @@ fun GlassPanel(
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
-        modifier.graphicsLayer { shadowElevation = 18.dp.toPx(); shape = shape; clip = false }
+        modifier.graphicsLayer { shadowElevation = 18.dp.toPx(); clip = false }
             .clip(shape)
             .background(
                 Brush.verticalGradient(
