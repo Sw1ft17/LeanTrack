@@ -43,8 +43,11 @@ object LeanTrackColors {
     val CrispWhite = Color(0xFFF3F6FA)
     val MutedSteel = Color(0xFF8793A3)
     val ApexOrangeRed = Color(0xFFFF5A1F)
-    val TelemetryCyan = Color(0xFFFF7A38)
-    val SignalAmber = Color(0xFFFFC247)
+    val TelemetryCyan = Color(0xFF38BDF8) // cool blue / low intensity
+    val SignalAmber = Color(0xFFFFD43B) // yellow / caution
+    val HeatGreen = Color(0xFF35D07F)
+    val HeatOrange = Color(0xFFFF8A24)
+    val HeatRed = Color(0xFFFF3B45)
     /** Delete actions: muted red, distinct from the Apex Orange-Red brand colour. */
     val DestructiveRed = Color(0xFFE5484D)
 
@@ -63,10 +66,10 @@ object LeanTrackColors {
 object LeanThresholds {
 
     /** Absolute lean (degrees) where cyan hands over to amber. Below this stays cyan. */
-    const val CAUTION_START_DEG = 30f
+    const val CAUTION_START_DEG = 20f
 
     /** Absolute lean (degrees) where amber hands over to orange-red. At or above this is peak. */
-    const val PEAK_START_DEG = 45f
+    const val PEAK_START_DEG = 35f
 
     /** How long the color takes to blend when a threshold is crossed. */
     const val COLOR_BLEND_MS = 200
@@ -79,9 +82,9 @@ object LeanThresholds {
 fun leanColorFor(leanDeg: Float): Color {
     val angle = abs(leanDeg)
     return when {
-        angle >= LeanThresholds.PEAK_START_DEG -> LeanTrackColors.ApexOrangeRed
-        angle >= LeanThresholds.CAUTION_START_DEG -> LeanTrackColors.SignalAmber
-        else -> LeanTrackColors.TelemetryCyan
+        angle > LeanThresholds.PEAK_START_DEG -> LeanTrackColors.HeatRed
+        angle > LeanThresholds.CAUTION_START_DEG -> LeanTrackColors.SignalAmber
+        else -> LeanTrackColors.HeatGreen
     }
 }
 

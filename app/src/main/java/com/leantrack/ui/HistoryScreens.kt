@@ -160,13 +160,15 @@ private fun Legend(mode: HeatMode, modifier: Modifier = Modifier) {
     val caution = LeanThresholds.CAUTION_START_DEG.toInt()
     val peak = LeanThresholds.PEAK_START_DEG.toInt()
     val items = if (mode == HeatMode.LEAN) listOf(
-        LeanTrackColors.TelemetryCyan to "<$caution°",
-        LeanTrackColors.SignalAmber to "$caution–${peak - 1}°",
-        LeanTrackColors.ApexOrangeRed to "$peak°+"
+        LeanTrackColors.HeatGreen to "0–${caution}°",
+        LeanTrackColors.SignalAmber to "21–${peak}°",
+        LeanTrackColors.HeatRed to "36°+"
     ) else listOf(
-        LeanTrackColors.TelemetryCyan to "slow",
-        LeanTrackColors.SignalAmber to "mid",
-        LeanTrackColors.ApexOrangeRed to "fast"
+        LeanTrackColors.TelemetryCyan to "≤60",
+        LeanTrackColors.HeatGreen to "61–90",
+        LeanTrackColors.SignalAmber to "91–120",
+        LeanTrackColors.HeatOrange to "121–150",
+        LeanTrackColors.HeatRed to "151+ km/h"
     )
     Row(
         modifier.glass(RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
@@ -299,14 +301,13 @@ private fun markerInfo(m: Marker, points: List<RidePoint>): String {
     return "$title  ${p.kmh.roundToInt()} km/h  ·  ${abs(p.lean).roundToInt()}°  ·  at ${formatClock(p.tMs)}"
 }
 
-/** Cyan when slow, amber in the middle, orange-red near the ride's top speed. */
-private fun speedColor(kmh: Float, top: Float): Color {
-    val t = if (top > 0f) (kmh / top).coerceIn(0f, 1f) else 0f
-    return if (t < 0.5f) {
-        lerp(LeanTrackColors.TelemetryCyan, LeanTrackColors.SignalAmber, t * 2f)
-    } else {
-        lerp(LeanTrackColors.SignalAmber, LeanTrackColors.ApexOrangeRed, (t - 0.5f) * 2f)
-    }
+/** Fixed speed-intensity bands; independent of the fastest point in this particular ride. */
+private fun speedColor(kmh: Float, top: Float): Color = when {
+    kmh <= 60f -> LeanTrackColors.TelemetryCyan
+    kmh <= 90f -> LeanTrackColors.HeatGreen
+    kmh <= 120f -> LeanTrackColors.SignalAmber
+    kmh <= 150f -> LeanTrackColors.HeatOrange
+    else -> LeanTrackColors.HeatRed
 }
 
 /** Turns lat/lon into screen positions, fitted to the canvas with the route's true proportions. */

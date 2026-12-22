@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
@@ -22,9 +23,17 @@ val LocalGlassTilt = compositionLocalOf { 0f }
 
 /** Frosted, translucent telemetry surface: lets the map softly show through while keeping text legible. */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp), strength: Float = 1f): Modifier =
-    this.clip(shape)
-        .background(LeanTrackColors.ObsidianSurface)
-        .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
+    this.graphicsLayer { shadowElevation = 12.dp.toPx(); shape = shape; clip = false }
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                listOf(
+                    Color(0xD92A303A).copy(alpha = (0.88f * strength.coerceIn(0.65f, 1.25f)).coerceAtMost(1f)),
+                    LeanTrackColors.ObsidianSurface.copy(alpha = 0.94f)
+                )
+            )
+        )
+        .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
 
 fun Modifier.glassSheen(shape: Shape): Modifier =
     this.clip(shape).border(1.dp, Color.White.copy(alpha = 0.10f), shape)
@@ -44,6 +53,15 @@ fun GlassPanel(
     strength: Float = 1.6f,
     content: @Composable BoxScope.() -> Unit
 ) {
-    Box(modifier.clip(shape).background(LeanTrackColors.ObsidianSurface)
-        .border(1.dp, Color.White.copy(alpha = 0.18f), shape), content = content)
+    Box(
+        modifier.graphicsLayer { shadowElevation = 18.dp.toPx(); shape = shape; clip = false }
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xE02C333D), Color(0xC8171B22), Color(0xD9171B22))
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.24f), shape),
+        content = content
+    )
 }
