@@ -26,7 +26,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import com.leantrack.ui.LiveMapState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.ColorFilter
 import com.leantrack.ui.theme.glass
 import com.leantrack.ui.LiveMap
 import com.leantrack.ui.LiveFix
@@ -412,10 +415,10 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                         Spacer(Modifier.weight(1f))
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (!mapState.following) {
-                                LeanSecondaryButton(onClick = { mapState.recenter() }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Text("⌖", fontSize = 24.sp) }
+                                LeanSecondaryButton(onClick = { mapState.recenter() }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Image(painter = painterResource(R.drawable.ic_fit), contentDescription = "Recenter", modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(LeanTrackColors.UnitLabel)) }
                             }
-                            LeanSecondaryButton(onClick = { screen = Screen.Settings }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { SettingsGlyph() }
-                            LeanSecondaryButton(onClick = { screen = Screen.History }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { HistoryGlyph() }
+                            LeanSecondaryButton(onClick = { screen = Screen.Settings }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Image(painter = painterResource(R.drawable.ic_settings), contentDescription = "Settings", modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(LeanTrackColors.UnitLabel)) }
+                            LeanSecondaryButton(onClick = { screen = Screen.History }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Image(painter = painterResource(R.drawable.ic_history), contentDescription = "History", modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(LeanTrackColors.UnitLabel)) }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
