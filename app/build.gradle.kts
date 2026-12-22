@@ -48,18 +48,6 @@ android {
 
 kotlin { jvmToolchain(17) }
 
-// Keep transitive AndroidX/Kermit versions compatible with AGP 8.7.3 and
-// compileSdk 35. Newer releases currently require AGP 8.9+/9.1+ and API 36/37.
-configurations.configureEach {
-    resolutionStrategy.force(
-        "androidx.browser:browser:1.8.0",
-        "androidx.lifecycle:lifecycle-runtime-compose:2.8.7",
-        "androidx.lifecycle:lifecycle-runtime-compose-android:2.8.7",
-        "co.touchlab:kermit-android:2.0.5",
-        "co.touchlab:kermit-core-android:2.0.5"
-    )
-}
-
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
