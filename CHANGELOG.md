@@ -20,3 +20,8 @@ Versions look like `0.0.1a1`: version 0.0.1, alpha, build 1.
 - Ride history with route map, peak lean and peak speed markers
 - Live map on the main screen that follows you, with pan, pinch zoom and fit
 - Dark CARTO map tiles, glass-style interface
+
+### Draft UI polish (not an official release)
+- Reworked the dashboard top bar into a GPS status chip and compact, dedicated icon controls for map recenter, Settings, and History to reduce crowding.
+- Added an About LeanTrack section to Settings with draft version, repository link, and technology/map attribution.
+- Made Settings vertically scrollable to keep the About section reachable on shorter displays.

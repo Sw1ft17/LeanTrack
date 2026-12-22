@@ -3,6 +3,11 @@ package com.leantrack.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,9 +44,10 @@ fun SettingsScreen(
     onGlassUi: (Boolean) -> Unit
 ) {
     BackHandler(onBack = onBack)
+    val context = LocalContext.current
     Column(
         Modifier.fillMaxSize().background(LeanTrackColors.ScreenBackground).ambientGlow()
-            .safeDrawingPadding().padding(horizontal = 20.dp, vertical = 8.dp),
+            .safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -56,6 +62,22 @@ fun SettingsScreen(
         SettingRow("Recent live trail", "Show a short trail behind you; clears after 3 minutes stopped", liveTrail, onLiveTrail)
         Text("APPEARANCE", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp)
         SettingRow("Glass UI", "Use LeanTrack's frosted glass panels and buttons", glassUi, onGlassUi)
+        Text("ABOUT LEANTRACK", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp)
+        Column(
+            Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text("LeanTrack v0.0.2 · Draft", color = LeanTrackColors.CrispWhite, fontSize = 16.sp)
+            Text("Live lean and GPS ride telemetry", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+            Text(
+                "GitHub repository ↗",
+                Modifier.clickable {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Sw1ft17/LeanTrack")))
+                },
+                color = LeanTrackColors.CrispWhite, fontSize = 14.sp
+            )
+            Text("Built with Kotlin, Jetpack Compose, Android GPS/sensor APIs, and CARTO / OpenStreetMap map tiles.", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+        }
         Spacer(Modifier.height(8.dp))
         Text("LeanTrack preferences are saved on this device.", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
     }

@@ -341,37 +341,31 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                     Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Row(Modifier.fillMaxWidth().graphicsLayer { alpha = enter }, verticalAlignment = Alignment.CenterVertically) {
-                        GlassPanel(Modifier.blockTouches(), CircleShape, backdrop, mapSize, 1.6f) {
-                            Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().graphicsLayer { alpha = enter },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GlassPanel(Modifier, CircleShape, backdrop, mapSize, 1.6f) {
+                            Row(
+                                Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 if (recording) {
-                                    Text("●", color = LeanTrackColors.ApexOrangeRed.copy(alpha = pulse), fontSize = 15.sp)
-                                    Text(
-                                        "  REC  ${formatClock(RideRecorder.elapsedMs(now))}",
-                                        color = LeanTrackColors.ApexOrangeRed, fontSize = 15.sp, fontWeight = FontWeight.Bold
-                                    )
+                                    Text("●", color = LeanTrackColors.ApexOrangeRed.copy(alpha = pulse), fontSize = 14.sp)
+                                    Text(" REC ${formatClock(RideRecorder.elapsedMs(now))}", color = LeanTrackColors.ApexOrangeRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 } else {
-                                    Text(
-                                        if (kmh == null) "Waiting for GPS" else "GPS locked",
-                                        color = LeanTrackColors.UnitLabel, fontSize = 15.sp, fontWeight = FontWeight.Bold
-                                    )
+                                    Text(if (kmh == null) "GPS searching" else "GPS locked", color = LeanTrackColors.UnitLabel, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        if (!mapState.following) {
-                            LeanSecondaryButton(onClick = { mapState.recenter() }, modifier = Modifier.height(42.dp), strength = 2.2f) { Text("FIT") }
-                            Spacer(Modifier.width(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (!mapState.following) {
+                                LeanSecondaryButton(onClick = { mapState.recenter() }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Text("⌖", fontSize = 24.sp) }
+                            }
+                            LeanSecondaryButton(onClick = { screen = Screen.Settings }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Text("⚙", fontSize = 21.sp) }
+                            LeanSecondaryButton(onClick = { screen = Screen.History }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Text("◷", fontSize = 23.sp) }
                         }
-                        LeanSecondaryButton(
-                            onClick = { screen = Screen.Settings },
-                            modifier = Modifier.height(42.dp), strength = 2.2f
-                        ) { Text("Settings") }
-                        Spacer(Modifier.width(8.dp))
-                        LeanSecondaryButton(
-                            onClick = { screen = Screen.History },
-                            modifier = Modifier.height(42.dp), strength = 2.2f
-                        ) { Text("History") }
                     }
                     Spacer(Modifier.height(10.dp))
                     if (showSpeedHud) GlassPanel(

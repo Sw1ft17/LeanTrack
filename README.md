@@ -48,3 +48,5 @@ Map data © OpenStreetMap contributors. Map tiles © CARTO.
 ## Safety
 
 LeanTrack is alpha software and not a safety device. Don't operate it while riding.
+
+> Draft UI polish: the dashboard uses compact dedicated top-bar icon controls, and Settings includes an About section with app version, repository link, and technology/map attribution. This remains a development draft, not the official 0.0.2 release.
