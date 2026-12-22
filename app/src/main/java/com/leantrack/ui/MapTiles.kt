@@ -137,7 +137,7 @@ internal class MapProjection(
 
 /** Loads OpenStreetMap tiles in the background and keeps them on disk, so a ride's map works offline after the first view. */
 internal object TileCache {
-    private val memory = LruCache<String, ImageBitmap>(160)
+    private val memory = LruCache<String, ImageBitmap>(320)
     private val pending = HashSet<String>()
     private val pool = Executors.newFixedThreadPool(8)
     private val main = Handler(Looper.getMainLooper())
@@ -240,7 +240,7 @@ internal fun DrawScope.drawTiles(ctx: Context, tiles: List<Tile>) {
 }
 
 internal fun computeTiles(left: Double, top: Double, width: Float, height: Float, scale: Double): List<Tile> {
-    val z = floor(log2(scale / 192.0)).toInt().coerceIn(0, 18)
+    val z = floor(log2(scale / 256.0)).toInt().coerceIn(0, 18)
     val n = 1 shl z
     val size = (scale / n).toFloat()
     val tx0 = floor(left * n).toInt()

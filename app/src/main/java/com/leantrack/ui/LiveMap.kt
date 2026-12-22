@@ -107,10 +107,11 @@ internal fun DrawScope.drawLiveMap(
     val autoZoom = 17.0 - ((speedKmh ?: 0) - 20).coerceIn(0, 60) / 30.0
     val center = state.free ?: f
     val a = Offset(mapSize.width / 2f, mapSize.height * 0.40f) + state.pan
-    val rot = state.rotationDeg
+    val rot = normalizeHeadingDeg(state.rotationDeg)
+    val isRotated = abs(rot) >= 0.5f
 
-    // Over-sample tile radius slightly so corners never show blank when rotated.
-    val pad = hypotRadius(mapSize.width, mapSize.height)
+    // Only pad the tile viewport when rotated, so North-up never over-fetches off-screen tiles.
+    val pad = if (isRotated) hypotRadius(mapSize.width, mapSize.height) else 0f
     val proj = FollowProjection(
         center.lat, center.lon,
         state.manualZoom ?: autoZoom,
@@ -120,7 +121,7 @@ internal fun DrawScope.drawLiveMap(
         a.y + pad
     )
 
-    rotate(degrees = rot, pivot = a) {
+    rotate(degrees = if (isRotated) rot else 0f, pivot = a) {
         val shiftedTiles = proj.tiles().map { t ->
             Tile(t.z, t.x, t.y, Offset(t.at.x - pad, t.at.y - pad), t.size)
         }
