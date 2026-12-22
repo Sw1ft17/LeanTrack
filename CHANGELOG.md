@@ -2,6 +2,13 @@
 
 Versions look like `0.0.1a1`: version 0.0.1, alpha, build 1.
 
+## v0.0.2
+- Added a Settings page with on-device persistent preferences
+- Independently show or hide the live lean meter and speedometer
+- Toggle ride-history route heat coloring; disabled mode shows a neutral route
+- Optional recent live GPS trail, limited to 400 points and cleared after 3 minutes stopped
+- Toggle frosted glass panels and buttons for a simpler solid-surface look
+
 ## v0.0.1a2
 - Liquid-glass interface: real blur of the live map behind the panels, and a light that slides across glass edges as you lean
 - Smooth animations: spring buttons, panels that rise in, pulsing REC dot, rolling speed number, fading screen changes

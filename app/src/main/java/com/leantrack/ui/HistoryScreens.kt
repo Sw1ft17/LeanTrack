@@ -392,6 +392,7 @@ private fun RouteView(
     markers: List<Marker>,
     selected: Marker?,
     onSelect: (Marker?) -> Unit,
+    heatMapEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -448,7 +449,7 @@ private fun RouteView(
             drawLine(LeanTrackColors.ScreenBackground.copy(alpha = 0.85f), proj.at(i), proj.at(i + 1), strokeWidth = stroke + 4.dp.toPx(), cap = StrokeCap.Round)
         }
         for (i in 0 until points.size - 1) {
-            val color = when (mode) {
+            val color = if (!heatMapEnabled) LeanTrackColors.TelemetryCyan else when (mode) {
                 HeatMode.LEAN -> leanColorFor(points[i + 1].lean)
                 HeatMode.SPEED -> speedColor(points[i + 1].kmh, topKmh)
             }
@@ -466,7 +467,7 @@ private fun RouteView(
             drawPeak(m.kind, shown[markers.indexOf(m)], m === selected)
         }
     }
-    Legend(mode, Modifier.align(Alignment.TopStart).padding(8.dp))
+    if (heatMapEnabled) Legend(mode, Modifier.align(Alignment.TopStart).padding(8.dp))
     Column(Modifier.align(Alignment.CenterEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MapButton("FIT") { zoom = 1f; pan = Offset.Zero }
     }
@@ -500,7 +501,7 @@ private fun HeatChip(label: String, active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
+fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMapEnabled: Boolean = true) {
     BackHandler(onBack = onBack)
     val ctx = LocalContext.current
     val ride = remember(id) { RideStore.load(ctx, id) }
@@ -551,10 +552,10 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
                 Stat("MAX RIGHT", "${s.maxRightDeg.roundToInt()}°", Modifier.weight(1f), showPb && best.holdsRight(s))
                 Stat("AVG", "${s.avgKmh.roundToInt()} km/h", Modifier.weight(1f))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (heatMapEnabled) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HeatChip("LEAN", heat == HeatMode.LEAN) { heat = HeatMode.LEAN }
                 HeatChip("SPEED", heat == HeatMode.SPEED) { heat = HeatMode.SPEED }
-            }
+            } else Text("Route heat map disabled in Settings", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -569,6 +570,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
                     markers = markers,
                     selected = selected,
                     onSelect = { selected = it },
+                    heatMapEnabled = heatMapEnabled,
                     modifier = Modifier.fillMaxSize()
                 )
                 Text(

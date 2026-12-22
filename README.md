@@ -2,7 +2,7 @@
 
 Motorcycle lean angle and speed telemetry for Android. Mount your phone on the bars, calibrate, and ride: LeanTrack shows how far you're leaning, how fast you're going and where you've been, then keeps every ride so you can look at your peak lean and top speed on a map.
 
-> **Status: alpha (v0.0.1a1).** Lean angle has not yet been checked against real riding at speed. Treat the numbers as experimental, and read them after you stop, not while you ride.
+> **Status: alpha (v0.0.2).** Lean angle has not yet been checked against real riding at speed. Treat the numbers as experimental, and read them after you stop, not while you ride.
 
 ## Features
 
@@ -13,7 +13,8 @@ Motorcycle lean angle and speed telemetry for Android. Mount your phone on the b
 - **Ride recording**: start and stop by hand, **starts automatically above 15 km/h**, **stops automatically after 3 minutes stopped** (the idle time is trimmed off). Very short rides are not saved
 - **Ride history** with personal-best badges, and a ride detail screen with top speed, distance, time, average speed, max left and max right
 - **Route map** for each ride, coloured by lean or by speed, with peak lean and peak speed markers, a legend and a scale bar
-- Dark, high-contrast, glass-style interface built for glanceable use on a handlebar mount
+- **Settings page** with persistent toggles for lean HUD, speedometer, route heat map, recent live trail, and glass UI
+- Dark, high-contrast interface with optional glass styling, built for glanceable use on a handlebar mount
 
 ## How lean is measured
 
@@ -34,11 +35,11 @@ LeanTrack is sideloaded. Download the APK from the latest release (or the build 
 - Lean accuracy still to be validated on real rides
 - Auto-start and auto-stop only work while the app is open
 - Metric units only for now
-- No export, settings screen or multiplayer yet
+- No export or multiplayer yet
 
 ## Roadmap
 
-Settings and units, GPS filtering and crash recovery, lean and speed timeline chart, landscape handlebar mode, bike profiles, shareable ride cards, GPX and CSV export, diagnostics, live crews.
+Units, GPS filtering and crash recovery, lean and speed timeline chart, landscape handlebar mode, bike profiles, shareable ride cards, GPX and CSV export, diagnostics, live crews.
 
 ## Credits
 

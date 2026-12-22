@@ -72,6 +72,9 @@ import com.leantrack.ride.RideRecorder
 import com.leantrack.ride.RideStore
 import com.leantrack.ui.HistoryScreen
 import com.leantrack.ui.RideDetailScreen
+import com.leantrack.ui.SettingsScreen
+import com.leantrack.ui.theme.LocalGlassEnabled
+import com.leantrack.ride.RidePoint
 import com.leantrack.ui.formatClock
 import com.leantrack.ui.theme.LeanPrimaryButton
 import com.leantrack.ui.theme.LeanSecondaryButton
@@ -84,6 +87,7 @@ import kotlin.math.*
 private sealed interface Screen {
     data object Dashboard : Screen
     data object History : Screen
+    data object Settings : Screen
     data class Detail(val id: Long) : Screen
 }
 
@@ -101,6 +105,15 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
     private var calibrationSeconds by mutableIntStateOf(0)
     private var calibrated by mutableStateOf(false)
     private var screen by mutableStateOf<Screen>(Screen.Dashboard)
+    private val appPrefs by lazy { getSharedPreferences("leantrack_settings", MODE_PRIVATE) }
+    private var showLeanHud by mutableStateOf(true)
+    private var showSpeedHud by mutableStateOf(true)
+    private var heatMapEnabled by mutableStateOf(true)
+    private var liveTrailEnabled by mutableStateOf(true)
+    private var glassUiEnabled by mutableStateOf(true)
+    private val livePoints = mutableListOf<RidePoint>()
+    private var lastMovingAt = SystemClock.elapsedRealtime()
+    private var lastTrailSampleAt = 0L
     private val askLocation =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { startGps() }
 
@@ -111,6 +124,11 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         engine = LeanEngine(getSharedPreferences("lean", MODE_PRIVATE))
         calibrated = engine.calibrated
+        showLeanHud = appPrefs.getBoolean("show_lean_hud", true)
+        showSpeedHud = appPrefs.getBoolean("show_speed_hud", true)
+        heatMapEnabled = appPrefs.getBoolean("heat_map", true)
+        liveTrailEnabled = appPrefs.getBoolean("live_trail", true)
+        glassUiEnabled = appPrefs.getBoolean("glass_ui", true)
         sensors = getSystemService(SensorManager::class.java)
         locations = getSystemService(LocationManager::class.java)
         // A ride that was cut off by a crash or a killed app becomes a saved ride.
@@ -124,23 +142,36 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                         transitionSpec = { (fadeIn(tween(260)) + scaleIn(tween(260), initialScale = 0.97f)) togetherWith fadeOut(tween(160)) },
                         label = "screen"
                     ) { s ->
-                    when (s) {
-                        Screen.Dashboard -> Dashboard()
-                        Screen.History -> HistoryScreen(
-                            onBack = { screen = Screen.Dashboard },
-                            onOpen = { screen = Screen.Detail(it) }
-                        )
-                        is Screen.Detail -> RideDetailScreen(
-                            id = s.id,
-                            onBack = { screen = Screen.History },
-                            onDeleted = { screen = Screen.History }
-                        )
+                    CompositionLocalProvider(LocalGlassEnabled provides glassUiEnabled) {
+                        when (s) {
+                            Screen.Dashboard -> Dashboard()
+                            Screen.History -> HistoryScreen(
+                                onBack = { screen = Screen.Dashboard },
+                                onOpen = { screen = Screen.Detail(it) }
+                            )
+                            Screen.Settings -> SettingsScreen(
+                                onBack = { screen = Screen.Dashboard },
+                                showLean = showLeanHud, onShowLean = { saveSetting("show_lean_hud", it); showLeanHud = it },
+                                showSpeed = showSpeedHud, onShowSpeed = { saveSetting("show_speed_hud", it); showSpeedHud = it },
+                                heatMap = heatMapEnabled, onHeatMap = { saveSetting("heat_map", it); heatMapEnabled = it },
+                                liveTrail = liveTrailEnabled, onLiveTrail = { saveSetting("live_trail", it); liveTrailEnabled = it; if (!it) livePoints.clear() },
+                                glassUi = glassUiEnabled, onGlassUi = { saveSetting("glass_ui", it); glassUiEnabled = it }
+                            )
+                            is Screen.Detail -> RideDetailScreen(
+                                id = s.id,
+                                onBack = { screen = Screen.History },
+                                onDeleted = { screen = Screen.History },
+                                heatMapEnabled = heatMapEnabled
+                            )
+                        }
                     }
                     }
                 }
             }
         }
     }
+
+    private fun saveSetting(key: String, value: Boolean) { appPrefs.edit().putBoolean(key, value).apply() }
 
     private fun permissionsToAsk(): Array<String> {
         val list = mutableListOf(
@@ -229,6 +260,11 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         calibrating = engine.calibrating
         calibrationSeconds = engine.calibrationSecondsRemaining
         calibrated = engine.calibrated
+        showLeanHud = appPrefs.getBoolean("show_lean_hud", true)
+        showSpeedHud = appPrefs.getBoolean("show_speed_hud", true)
+        heatMapEnabled = appPrefs.getBoolean("heat_map", true)
+        liveTrailEnabled = appPrefs.getBoolean("live_trail", true)
+        glassUiEnabled = appPrefs.getBoolean("glass_ui", true)
         if (SystemClock.elapsedRealtime() - engine.speedAt > 3000) kmh = null
         if (degrees != null) {
             lean = degrees
@@ -248,6 +284,17 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         engine.speedAt = SystemClock.elapsedRealtime()
         kmh = if (location.speed < 0.8f) 0 else (location.speed * 3.6f).roundToInt()
         RideRecorder.onFix(location)
+        val now = SystemClock.elapsedRealtime()
+        if (liveTrailEnabled) {
+            val speedNow = location.speed * 3.6f
+            if (speedNow >= 4f) lastMovingAt = now
+            if (now - lastMovingAt >= 180_000L) livePoints.clear()
+            if (speedNow >= 4f && now - lastTrailSampleAt >= 2500L) {
+                livePoints.add(RidePoint(now, location.latitude, location.longitude, speedNow, lean))
+                if (livePoints.size > 400) livePoints.removeAt(0)
+                lastTrailSampleAt = now
+            }
+        } else livePoints.clear()
         autoStartCheck(location)
     }
 
@@ -269,7 +316,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         }
         // Indicator color follows the size of the lean. Stays cyan until calibrated.
         val leanColor by animatedLeanColor(if (calibrated && !calibrating) lean else 0f)
-        val trail = remember(RideRecorder.pointCount) { RideRecorder.trail().takeLast(400) }
+        val trail = if (liveTrailEnabled) livePoints.toList() else emptyList()
         val mapState = remember { LiveMapState() }
         var mapSize by remember { mutableStateOf(Size.Zero) }
         val backdrop: DrawScope.(Size) -> Unit = { sz -> drawLiveMap(ctx, sz, fix, kmh, trail, mapState) }
@@ -317,13 +364,17 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                             Spacer(Modifier.width(8.dp))
                         }
                         LeanSecondaryButton(
+                            onClick = { screen = Screen.Settings },
+                            modifier = Modifier.height(42.dp), strength = 2.2f
+                        ) { Text("Settings") }
+                        Spacer(Modifier.width(8.dp))
+                        LeanSecondaryButton(
                             onClick = { screen = Screen.History },
-                            modifier = Modifier.height(42.dp),
-                            strength = 2.2f
+                            modifier = Modifier.height(42.dp), strength = 2.2f
                         ) { Text("History") }
                     }
                     Spacer(Modifier.height(10.dp))
-                    GlassPanel(
+                    if (showSpeedHud) GlassPanel(
                         Modifier.blockTouches().graphicsLayer { alpha = enter },
                         RoundedCornerShape(24.dp), backdrop, mapSize, 1.6f
                     ) {
@@ -346,6 +397,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            if (showLeanHud) {
                             Box(Modifier.fillMaxWidth().aspectRatio(2.2f), contentAlignment = Alignment.BottomCenter) {
                                 Canvas(Modifier.matchParentSize()) {
                                     val w = 14.dp.toPx()
@@ -392,6 +444,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                     onClick = { maxL = 0f; maxR = 0f },
                                     modifier = Modifier.weight(1f).height(48.dp)
                                 ) { Text("Reset max") }
+                            }
                             }
                             LeanPrimaryButton(
                                 onClick = { toggleRide() },
