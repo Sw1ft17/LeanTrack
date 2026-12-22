@@ -1,7 +1,6 @@
 package com.leantrack.ui
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
@@ -34,38 +33,17 @@ private val DarkTiles = ColorFilter.colorMatrix(
     )
 )
 
-/**
- * LeanTrack Circuit map skin: a deliberate graphite/steel palette remap.
- * Source tiles stay cached unchanged; only the display bitmap is recolored.
- */
-private fun applyLeanTrackMapSkin(source: Bitmap): Bitmap {
-    val pixels = IntArray(source.width * source.height)
-    source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
-    for (i in pixels.indices) {
-        val c = pixels[i]
-        val r = android.graphics.Color.red(c)
-        val g = android.graphics.Color.green(c)
-        val b = android.graphics.Color.blue(c)
-        val maxC = max(r, max(g, b))
-        val minC = min(r, min(g, b))
-        val sat = maxC - minC
-        val lum = (r * 0.299 + g * 0.587 + b * 0.114).toInt()
-        val target = when {
-            sat > 13 && b > r + 4 && b > g - 2 && lum < 95 -> android.graphics.Color.rgb(17, 25, 33)
-            sat > 12 && g > r + 3 && lum < 105 -> android.graphics.Color.rgb(18, 27, 23)
-            lum < 25 -> android.graphics.Color.rgb(15, 16, 19)
-            lum < 52 -> android.graphics.Color.rgb(25, 27, 31)
-            lum < 86 -> android.graphics.Color.rgb(37, 40, 45)
-            lum < 125 -> android.graphics.Color.rgb(51, 55, 61)
-            lum < 175 -> android.graphics.Color.rgb(77, 82, 89)
-            else -> android.graphics.Color.rgb(226, 229, 233)
-        }
-        pixels[i] = android.graphics.Color.argb(android.graphics.Color.alpha(c),
-            android.graphics.Color.red(target), android.graphics.Color.green(target),
-            android.graphics.Color.blue(target))
-    }
-    return Bitmap.createBitmap(pixels, source.width, source.height, Bitmap.Config.ARGB_8888)
-}
+/** Subtle cool graphite grade for CARTO's stock dark tiles. */
+private val LeanTrackCartoTone = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            0.92f, 0.04f, 0.02f, 0f, 0f,
+            0.03f, 0.91f, 0.06f, 0f, 0f,
+            0.02f, 0.08f, 0.94f, 0f, 3f,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+)
 
 private val cartoKey: String = com.leantrack.BuildConfig.CARTO_KEY
 private val useCarto = cartoKey.isNotBlank()
@@ -187,8 +165,7 @@ internal object TileCache {
                 if (key !in wanted) return@execute
                 val file = File(dir, "$key.png")
                 if (!file.exists()) download(t, file)
-                val decoded = BitmapFactory.decodeFile(file.path)
-                val bmp = if (decoded != null && useCarto) applyLeanTrackMapSkin(decoded) else decoded
+                val bmp = BitmapFactory.decodeFile(file.path)
                 if (bmp == null) {
                     file.delete()
                 } else {
@@ -238,7 +215,7 @@ internal fun DrawScope.drawTiles(ctx: Context, tiles: List<Tile>) {
     }
     // CARTO's raster basemap can't be restyled feature-by-feature; apply a restrained cool grade.
     // Keep the existing OSM fallback's dark inversion untouched.
-    val filter = if (useCarto) null else DarkTiles
+    val filter = if (useCarto) LeanTrackCartoTone else DarkTiles
     for (t in tiles) {
         val dst = IntOffset(t.at.x.roundToInt(), t.at.y.roundToInt())
         val s = ceil(t.size).toInt() + 1
