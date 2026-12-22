@@ -84,7 +84,7 @@ object RideRecorder {
     }
 
     fun onLean(deg: Float) {
-        if (!recording) return
+        if (!recording || !deg.isFinite() || abs(deg) > 90f) return
         val now = SystemClock.elapsedRealtime()
         if (!hasLean) {
             hasLean = true

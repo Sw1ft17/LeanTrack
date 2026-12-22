@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
     private var fix by mutableStateOf<LiveFix?>(null)
     private var lastBearing: Float? = null
     private var calibrating by mutableStateOf(false)
+    private var calibrationSeconds by mutableIntStateOf(0)
     private var calibrated by mutableStateOf(false)
     private var screen by mutableStateOf<Screen>(Screen.Dashboard)
     private val askLocation =
@@ -226,6 +227,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         }
         val degrees = engine.onGyro(event.values, event.timestamp)
         calibrating = engine.calibrating
+        calibrationSeconds = engine.calibrationSecondsRemaining
         calibrated = engine.calibrated
         if (SystemClock.elapsedRealtime() - engine.speedAt > 3000) kmh = null
         if (degrees != null) {
@@ -368,6 +370,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                             }
                             Text(
                                 when {
+                                    calibrating && calibrationSeconds > 0 -> "POSITION PHONE • ${calibrationSeconds}s"
                                     calibrating -> "HOLD STILL…"
                                     !calibrated -> "TAP CALIBRATE"
                                     abs(lean) < 2f -> "UPRIGHT"
@@ -382,7 +385,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 LeanSecondaryButton(
-                                    onClick = { maxL = 0f; maxR = 0f; engine.calibrate(); calibrating = true },
+                                    onClick = { maxL = 0f; maxR = 0f; engine.calibrate(); calibrating = true; calibrationSeconds = 5 },
                                     modifier = Modifier.weight(1f).height(48.dp)
                                 ) { Text("Calibrate") }
                                 LeanSecondaryButton(

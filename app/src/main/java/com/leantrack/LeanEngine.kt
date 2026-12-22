@@ -21,33 +21,48 @@ class LeanEngine(private val prefs: SharedPreferences) {
     private val sumW = FloatArray(3)
     private var countW = 0
     private var calStart = -1L
+    private var calCountdownEnd = -1L
+    private var collectingCalibration = false
     private var lastNs = 0L
     private var lean = 0f
     var speed = 0f
     var speedAt = 0L
     val calibrating get() = calStart >= 0
     val calibrated get() = up != null && fwd != null
+    /** Seconds left for the rider to position the phone before sensor capture begins. */
+    val calibrationSecondsRemaining: Int
+        get() = if (calCountdownEnd < 0L) 0 else
+            (((calCountdownEnd - SystemClock.elapsedRealtimeNanos()).coerceAtLeast(0L)) / 1_000_000_000L + 1L).toInt()
 
     private fun load(key: String): FloatArray? =
         prefs.getString(key, null)?.split(",")?.map { it.toFloat() }?.toFloatArray()
 
     fun calibrate() {
-        sumA.fill(0f); sumW.fill(0f); countW = 0; calStart = 0L
+        sumA.fill(0f); sumW.fill(0f); countW = 0
+        // Give the rider five seconds to place/secure the phone in its riding position.
+        calStart = SystemClock.elapsedRealtimeNanos()
+        calCountdownEnd = calStart + 5_000_000_000L
+        collectingCalibration = false
     }
 
     fun onAccel(v: FloatArray) {
         v.copyInto(accel, 0, 0, 3)
-        if (calibrating) for (i in 0..2) sumA[i] += v[i]
+        if (calibrating && collectingCalibration) for (i in 0..2) sumA[i] += v[i]
     }
 
     fun onGyro(v: FloatArray, ns: Long): Float? {
         val dt = if (lastNs == 0L) 0f else ((ns - lastNs) * 1e-9f).coerceAtMost(0.1f)
         lastNs = ns
         if (calibrating) {
-            if (calStart == 0L) calStart = ns
+            if (!collectingCalibration) {
+                if (ns < calCountdownEnd) return null
+                collectingCalibration = true
+                calStart = ns
+                sumA.fill(0f); sumW.fill(0f); countW = 0
+            }
             for (i in 0..2) sumW[i] += v[i]
             countW++
-            if (ns - calStart > 2_000_000_000L && dot(sumA, sumA) > 0f) finish()
+            if (ns - calStart > 2_000_000_000L && countW > 20 && dot(sumA, sumA) > 0f) finish()
             return null
         }
         val u = up ?: return null
@@ -55,6 +70,9 @@ class LeanEngine(private val prefs: SharedPreferences) {
         val r = floatArrayOf(f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0])
         val w = FloatArray(3) { v[it] - bias[it] }
         lean += dot(w, f) * dt
+        // Keep the estimate bounded to a single signed revolution instead of allowing
+        // integrated gyro drift to produce values such as 403 degrees in ride history.
+        lean = ((lean + PI.toFloat()) % (2f * PI.toFloat()) + (2f * PI.toFloat())) % (2f * PI.toFloat()) - PI.toFloat()
         if (speed < 1.5f) {
             if (dot(w, w) < 0.04f && abs(sqrt(dot(accel, accel)) - G) < 1f)
                 lean += (atan2(-dot(accel, r), dot(accel, u)) - lean) * (dt / 0.5f)
@@ -62,7 +80,10 @@ class LeanEngine(private val prefs: SharedPreferences) {
             val yaw = cos(lean) * dot(w, u) - sin(lean) * dot(w, r)
             lean += (atan(-speed * yaw / G) - lean) * (dt / 5f)
         }
-        return lean * (180f / PI.toFloat())
+        val degrees = lean * (180f / PI.toFloat())
+        // A motorcycle lean reading beyond 90 degrees is not a useful riding estimate;
+        // constrain the live output so a wrapped/drifting state cannot pollute ride peaks.
+        return degrees.coerceIn(-90f, 90f)
     }
 
     private fun finish() {
@@ -75,6 +96,8 @@ class LeanEngine(private val prefs: SharedPreferences) {
         up = u; fwd = f; bias = b
         lean = 0f
         calStart = -1L
+        calCountdownEnd = -1L
+        collectingCalibration = false
         prefs.edit().putString("up", u.joinToString(",")).putString("fwd", f.joinToString(","))
             .putString("bias", b.joinToString(",")).apply()
     }
