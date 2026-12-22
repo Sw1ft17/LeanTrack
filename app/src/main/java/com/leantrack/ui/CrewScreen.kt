@@ -1,5 +1,9 @@
 package com.leantrack.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,6 +49,12 @@ import com.leantrack.ui.theme.glass
 import com.leantrack.ui.theme.leanColorFor
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.random.Random
+
+private fun generateRoomCode(): String {
+    val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return (1..6).map { chars[Random.nextInt(chars.length)] }.joinToString("")
+}
 
 @Composable
 fun CrewScreen(onBack: () -> Unit) {
@@ -110,7 +120,12 @@ fun CrewScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("SHARED ROOM", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(ui.statusMessage, color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+            Text(
+                if (connected) "Share code ${ui.roomCode} with your crew — anyone who joins appears live on the map."
+                else ui.statusMessage,
+                color = LeanTrackColors.UnitLabel,
+                fontSize = 12.sp
+            )
 
             OutlinedTextField(
                 value = name,
@@ -132,7 +147,7 @@ fun CrewScreen(onBack: () -> Unit) {
                 value = room,
                 onValueChange = { room = it.uppercase() },
                 label = { Text("Crew room code") },
-                placeholder = { Text("e.g. DAVAO-RIDE") },
+                placeholder = { Text("e.g. DAVAO-17") },
                 singleLine = true,
                 enabled = !connected && !busy,
                 modifier = Modifier.fillMaxWidth(),
@@ -146,18 +161,37 @@ fun CrewScreen(onBack: () -> Unit) {
                 )
             )
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (connected) {
+            if (connected) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LeanSecondaryButton(
+                        onClick = {
+                            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("Crew room code", ui.roomCode))
+                            Toast.makeText(ctx, "Copied ${ui.roomCode}", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f).height(46.dp)
+                    ) { Text("Copy code", fontSize = 14.sp) }
                     LeanSecondaryButton(
                         onClick = { CrewManager.leaveRoom() },
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) { Text("Leave crew") }
-                } else {
+                        modifier = Modifier.weight(1f).height(46.dp)
+                    ) { Text("Leave crew", fontSize = 14.sp) }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LeanSecondaryButton(
+                        onClick = {
+                            val code = generateRoomCode()
+                            room = code
+                            CrewManager.joinRoom(ctx, name, code)
+                        },
+                        enabled = !busy && ui.configured,
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("Host new", fontSize = 14.sp) }
                     LeanPrimaryButton(
                         onClick = { CrewManager.joinRoom(ctx, name, room) },
-                        enabled = !busy && ui.configured,
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) { Text(if (busy) "Joining…" else "Join crew") }
+                        enabled = !busy && ui.configured && room.isNotBlank(),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text(if (busy) "Joining…" else "Join room", fontSize = 14.sp) }
                 }
             }
         }
@@ -172,7 +206,7 @@ fun CrewScreen(onBack: () -> Unit) {
         if (ui.riders.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
-                    if (ui.configured) "Join a room to see riders' live speed, lean angle, and map pins."
+                    if (ui.configured) "Tap Host new to create a room code, or enter a buddy's code and tap Join room."
                     else "Add SUPABASE_URL and SUPABASE_KEY GitHub Actions secrets to enable Crew Up.",
                     color = LeanTrackColors.UnitLabel,
                     fontSize = 13.sp

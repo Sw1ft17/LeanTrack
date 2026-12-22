@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import com.leantrack.ui.theme.LeanThresholds
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -70,6 +72,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -520,34 +523,52 @@ private fun RouteView(
     val topKmh = remember(points) { points.maxOfOrNull { it.kmh } ?: 0f }
     var zoom by remember(points) { mutableStateOf(1f) }
     var pan by remember(points) { mutableStateOf(Offset.Zero) }
-    val proj = remember(points, boxSize, pad, zoom, pan) {
-        MapProjection(points, boxSize.width.toFloat(), boxSize.height.toFloat(), pad, zoom, pan)
+    var rotationDeg by remember(points) { mutableFloatStateOf(0f) }
+
+    val w = boxSize.width.toFloat()
+    val h = boxSize.height.toFloat()
+    val extraPad = if (w > 0f && h > 0f) (hypot(w.toDouble(), h.toDouble()).toFloat() - min(w, h)) * 0.5f else 0f
+    val proj = remember(points, boxSize, pad, zoom, pan, extraPad) {
+        MapProjection(points, w + extraPad * 2f, h + extraPad * 2f, pad + extraPad, zoom, pan)
     }
     val projNow by rememberUpdatedState(proj)
-    fun zoomBy(f: Float) {
-        val z = (zoom * f).coerceIn(projNow.minZoom(), projNow.maxZoom())
-        pan = pan * (z / zoom)
-        zoom = z
-    }
     val ctx = LocalContext.current
     val tiles = remember(proj) { proj.tiles() }
     val minMarkerGap = with(LocalDensity.current) { 36.dp.toPx() }
-    val shown = remember(proj, markers, minMarkerGap) { spreadMarkers(markers.map { proj.at(it.index) }, minMarkerGap) }
+
+    val screenCenter = Offset(w / 2f, h / 2f)
+    fun screenPos(projPt: Offset): Offset {
+        val unrotated = projPt - Offset(extraPad, extraPad)
+        return screenCenter + rotateOffset(unrotated - screenCenter, rotationDeg)
+    }
+
+    val shown = remember(proj, markers, minMarkerGap, rotationDeg, extraPad) {
+        spreadMarkers(markers.map { screenPos(proj.at(it.index)) }, minMarkerGap)
+    }
+
     Box(modifier) {
     Canvas(
         Modifier
             .fillMaxSize()
             .onSizeChanged { boxSize = it }
             .pointerInput(Unit) {
-                detectTransformGestures { centroid, panChange, zoomChange, _ ->
+                detectTransformGestures { centroid, panChange, zoomChange, rotationChange ->
                     val z = (zoom * zoomChange).coerceIn(projNow.minZoom(), projNow.maxZoom())
                     val g = z / zoom
                     val c = Offset(size.width / 2f, size.height / 2f)
-                    pan = (centroid - c) * (1f - g) + pan * g + panChange
+
+                    // Convert screen centroid & pan delta into unrotated map space so focal point stays locked.
+                    val relScreen = centroid - c
+                    val relMap = rotateOffset(relScreen, -rotationDeg)
+                    val panMap = rotateOffset(panChange, -rotationDeg)
+                    pan = relMap * (g - 1f) + pan * g - panMap
                     zoom = z
+
+                    val nextRot = normalizeHeadingDeg(rotationDeg + rotationChange)
+                    rotationDeg = if (abs(nextRot) < 2f && abs(rotationChange) < 2.5f) 0f else nextRot
                 }
             }
-            .pointerInput(proj, markers) {
+            .pointerInput(proj, markers, rotationDeg, extraPad) {
                 detectTapGestures { tap ->
                     val reach = 36.dp.toPx()
                     var nearest: Marker? = null
@@ -563,40 +584,69 @@ private fun RouteView(
                 }
             }
     ) {
-        drawTiles(ctx, tiles)
-        if (points.size < 2) return@Canvas
-        val stroke = 5.dp.toPx()
-        for (i in 0 until points.size - 1) {
-            drawLine(LeanTrackColors.ScreenBackground.copy(alpha = 0.85f), proj.at(i), proj.at(i + 1), strokeWidth = stroke + 4.dp.toPx(), cap = StrokeCap.Round)
-        }
-        for (i in 0 until points.size - 1) {
-            val color = if (!heatMapEnabled) LeanTrackColors.TelemetryCyan else when (mode) {
-                HeatMode.LEAN -> leanColorFor(points[i + 1].lean)
-                HeatMode.SPEED -> speedColor(points[i + 1].kmh, topKmh)
+        rotate(degrees = rotationDeg, pivot = screenCenter) {
+            val shiftedTiles = tiles.map { t ->
+                Tile(t.z, t.x, t.y, Offset(t.at.x - extraPad, t.at.y - extraPad), t.size)
             }
-            drawLine(color, proj.at(i), proj.at(i + 1), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawTiles(ctx, shiftedTiles)
+            if (points.size >= 2) {
+                val stroke = 5.dp.toPx()
+                val off = Offset(extraPad, extraPad)
+                for (i in 0 until points.size - 1) {
+                    drawLine(
+                        LeanTrackColors.ScreenBackground.copy(alpha = 0.85f),
+                        proj.at(i) - off,
+                        proj.at(i + 1) - off,
+                        strokeWidth = stroke + 4.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+                for (i in 0 until points.size - 1) {
+                    val color = if (!heatMapEnabled) LeanTrackColors.TelemetryCyan else when (mode) {
+                        HeatMode.LEAN -> leanColorFor(points[i + 1].lean)
+                        HeatMode.SPEED -> speedColor(points[i + 1].kmh, topKmh)
+                    }
+                    drawLine(color, proj.at(i) - off, proj.at(i + 1) - off, strokeWidth = stroke, cap = StrokeCap.Round)
+                }
+                val pin = 7.dp.toPx()
+                val first = proj.at(0) - off
+                val last = proj.at(points.size - 1) - off
+                drawCircle(LeanTrackColors.ScreenBackground, pin + 3.dp.toPx(), first)
+                drawCircle(LeanTrackColors.TelemetryCyan, pin, first)
+                drawCircle(LeanTrackColors.ScreenBackground, pin + 3.dp.toPx(), last)
+                drawCircle(LeanTrackColors.CrispWhite, pin, last)
+                drawCircle(LeanTrackColors.ScreenBackground, pin / 2.2f, last)
+            }
         }
-        val pin = 7.dp.toPx()
-        val first = proj.at(0)
-        val last = proj.at(points.size - 1)
-        drawCircle(LeanTrackColors.ScreenBackground, pin + 3.dp.toPx(), first)
-        drawCircle(LeanTrackColors.TelemetryCyan, pin, first)
-        drawCircle(LeanTrackColors.ScreenBackground, pin + 3.dp.toPx(), last)
-        drawCircle(LeanTrackColors.CrispWhite, pin, last)
-        drawCircle(LeanTrackColors.ScreenBackground, pin / 2.2f, last)
-        for (m in markers) {
-            val isSelected = m === selected
-            val badgeRadius = (if (isSelected) 17.dp else 13.5.dp).toPx()
-            drawPeak(m.kind, shown[markers.indexOf(m)], badgeRadius, isSelected)
+        // Peak telemetry badges are drawn upright in screen space so they never turn upside down.
+        if (points.size >= 2) {
+            for (m in markers) {
+                val isSelected = m === selected
+                val badgeRadius = (if (isSelected) 17.dp else 13.5.dp).toPx()
+                drawPeak(m.kind, shown[markers.indexOf(m)], badgeRadius, isSelected)
+            }
         }
     }
     if (heatMapEnabled) Legend(mode, Modifier.align(Alignment.TopStart).padding(8.dp))
+    FadingCompass(
+        rotationDeg = rotationDeg,
+        visible = abs(normalizeHeadingDeg(rotationDeg)) >= 1.5f,
+        onResetNorth = { rotationDeg = 0f },
+        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+    )
     Column(Modifier.align(Alignment.CenterEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MapButton("FIT") { zoom = 1f; pan = Offset.Zero }
+        MapButton("FIT") { zoom = 1f; pan = Offset.Zero; rotationDeg = 0f }
     }
     ScaleBar(proj.metersPerPixel(), Modifier.align(Alignment.BottomStart).padding(8.dp))
     if (TileCache.failures.intValue > 0) {
-        Text("Map tiles unavailable, check internet", color = LeanTrackColors.MutedSteel, fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
+        Text(
+            "Map tiles unavailable, check internet",
+            color = LeanTrackColors.MutedSteel,
+            fontSize = 11.sp,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = if (abs(normalizeHeadingDeg(rotationDeg)) >= 1.5f) 58.dp else 8.dp, end = 8.dp)
+        )
     }
     }
 }
