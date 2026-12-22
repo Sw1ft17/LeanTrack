@@ -91,6 +91,35 @@ private sealed interface Screen {
     data class Detail(val id: Long) : Screen
 }
 
+@Composable
+private fun SettingsGlyph() {
+    Canvas(Modifier.size(22.dp)) {
+        val c = center
+        val outer = size.minDimension * 0.34f
+        val tooth = size.minDimension * 0.46f
+        for (i in 0 until 8) {
+            val angle = i * (PI.toFloat() / 4f)
+            val inner = Offset(c.x + cos(angle) * outer, c.y + sin(angle) * outer)
+            val end = Offset(c.x + cos(angle) * tooth, c.y + sin(angle) * tooth)
+            drawLine(LeanTrackColors.UnitLabel, inner, end, strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+        }
+        drawCircle(LeanTrackColors.UnitLabel, outer, c, style = Stroke(width = 3.dp.toPx()))
+        drawCircle(LeanTrackColors.UnitLabel, size.minDimension * 0.10f, c)
+    }
+}
+
+@Composable
+private fun HistoryGlyph() {
+    Canvas(Modifier.size(22.dp)) {
+        val c = center
+        val r = size.minDimension * 0.39f
+        drawCircle(LeanTrackColors.UnitLabel, r, c, style = Stroke(width = 2.5.dp.toPx()))
+        drawLine(LeanTrackColors.UnitLabel, c, Offset(c.x, c.y - r * 0.58f), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(LeanTrackColors.UnitLabel, c, Offset(c.x + r * 0.48f, c.y + r * 0.20f), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+        drawCircle(LeanTrackColors.UnitLabel, 2.dp.toPx(), c)
+    }
+}
+
 class MainActivity : ComponentActivity(), SensorEventListener, LocationListener {
     private lateinit var engine: LeanEngine
     private lateinit var sensors: SensorManager
@@ -183,9 +212,31 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
     }
 
     private fun startGps() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
-            LocationManager.GPS_PROVIDER in locations.allProviders
-        ) locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, this)
+        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) return
+        try {
+            // Seed the map from a recent fix while waiting for a fresh satellite/network fix.
+            val recent = sequenceOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .filter { it in locations.allProviders }
+                .mapNotNull { provider -> runCatching { locations.getLastKnownLocation(provider) }.getOrNull() }
+                .maxByOrNull { it.time }
+            if (fix == null && recent != null) {
+                fix = LiveFix(recent.latitude, recent.longitude, if (recent.hasBearing()) recent.bearing else lastBearing)
+            }
+            // GPS gives accurate outdoor tracking; network provider gets the map moving indoors
+            // and on devices that take a long time to acquire satellites.
+            if (fine && LocationManager.GPS_PROVIDER in locations.allProviders) {
+                locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this)
+            }
+            if (LocationManager.NETWORK_PROVIDER in locations.allProviders) {
+                locations.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2500L, 0f, this)
+            }
+        } catch (e: SecurityException) {
+            android.util.Log.w("LeanTrack", "Location permission missing while starting updates", e)
+        } catch (e: IllegalArgumentException) {
+            android.util.Log.w("LeanTrack", "Location provider unavailable", e)
+        }
     }
 
     private var autoArmed = true
@@ -363,8 +414,8 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                             if (!mapState.following) {
                                 LeanSecondaryButton(onClick = { mapState.recenter() }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Text("⌖", fontSize = 24.sp) }
                             }
-                            LeanSecondaryButton(onClick = { screen = Screen.Settings }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Text("⚙", fontSize = 21.sp) }
-                            LeanSecondaryButton(onClick = { screen = Screen.History }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Text("◷", fontSize = 23.sp) }
+                            LeanSecondaryButton(onClick = { screen = Screen.Settings }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { SettingsGlyph() }
+                            LeanSecondaryButton(onClick = { screen = Screen.History }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { HistoryGlyph() }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
