@@ -75,6 +75,8 @@ import com.leantrack.ride.RideRecorder
 import com.leantrack.ride.RideStore
 import com.leantrack.ui.HistoryScreen
 import com.leantrack.ui.RideDetailScreen
+import com.leantrack.crew.CrewManager
+import com.leantrack.ui.CrewScreen
 import com.leantrack.ui.SettingsScreen
 import com.leantrack.ui.theme.LocalGlassEnabled
 import com.leantrack.ride.RidePoint
@@ -91,6 +93,7 @@ private sealed interface Screen {
     data object Dashboard : Screen
     data object History : Screen
     data object Settings : Screen
+    data object Crew : Screen
     data class Detail(val id: Long) : Screen
 }
 
@@ -165,6 +168,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         locations = getSystemService(LocationManager::class.java)
         // A ride that was cut off by a crash or a killed app becomes a saved ride.
         RideStore.recoverParts(applicationContext, RideRecorder.activeId)
+        CrewManager.init(applicationContext)
         if (savedInstanceState == null) askLocation.launch(permissionsToAsk())
         setContent {
             MaterialTheme(colorScheme = LeanTrackColorScheme) {
@@ -181,6 +185,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                 onBack = { screen = Screen.Dashboard },
                                 onOpen = { screen = Screen.Detail(it) }
                             )
+                            Screen.Crew -> CrewScreen(onBack = { screen = Screen.Dashboard })
                             Screen.Settings -> SettingsScreen(
                                 onBack = { screen = Screen.Dashboard },
                                 showLean = showLeanHud, onShowLean = { saveSetting("show_lean_hud", it); showLeanHud = it },
@@ -325,6 +330,8 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
             maxR = max(maxR, degrees)
             maxL = max(maxL, -degrees)
             RideRecorder.onLean(degrees)
+            val f = fix
+            CrewManager.updateLocalTelemetry(f?.lat, f?.lon, f?.bearing, kmh ?: 0, degrees)
         }
     }
 
@@ -371,9 +378,10 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         // Indicator color follows the size of the lean. Stays cyan until calibrated.
         val leanColor by animatedLeanColor(if (calibrated && !calibrating) lean else 0f)
         val trail = if (liveTrailEnabled) livePoints.toList() else emptyList()
+        val crewState by CrewManager.state.collectAsState()
         val mapState = remember { LiveMapState() }
         var mapSize by remember { mutableStateOf(Size.Zero) }
-        val backdrop: DrawScope.(Size) -> Unit = { sz -> drawLiveMap(ctx, sz, fix, kmh, trail, mapState) }
+        val backdrop: DrawScope.(Size) -> Unit = { sz -> drawLiveMap(ctx, sz, fix, kmh, trail, mapState, crewState.riders) }
 
         var entered by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { entered = true }
@@ -390,7 +398,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                 Modifier.fillMaxSize().background(LeanTrackColors.ScreenBackground)
                     .onSizeChanged { mapSize = Size(it.width.toFloat(), it.height.toFloat()) }
             ) {
-                LiveMap(fix, kmh, trail, mapState, Modifier.fillMaxSize())
+                LiveMap(fix, kmh, trail, mapState, Modifier.fillMaxSize(), crewState.riders)
                 Column(
                     Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally

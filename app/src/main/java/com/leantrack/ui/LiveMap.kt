@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.leantrack.crew.CrewRider
 import com.leantrack.ride.RidePoint
 import com.leantrack.ui.theme.LeanTrackColors
 import com.leantrack.ui.theme.leanColorFor
@@ -55,7 +56,8 @@ internal fun DrawScope.drawLiveMap(
     fix: LiveFix?,
     speedKmh: Int?,
     trail: List<RidePoint>,
-    state: LiveMapState
+    state: LiveMapState,
+    crewRiders: List<CrewRider> = emptyList()
 ) {
     drawRect(LeanTrackColors.ScreenBackground, size = mapSize)
     val f = fix ?: return
@@ -89,6 +91,18 @@ internal fun DrawScope.drawLiveMap(
             drawPath(arrow, LeanTrackColors.TelemetryCyan)
         }
     }
+    // Draw connected Crew Up riders (excluding self, which is drawn as the primary cyan dot).
+    val crewR = 7.dp.toPx()
+    for (rider in crewRiders) {
+        if (rider.isSelf) continue
+        val rLat = rider.lat ?: continue
+        val rLon = rider.lon ?: continue
+        val pt = proj.at(rLat, rLon)
+        val col = leanColorFor(abs(rider.leanDeg))
+        drawCircle(col.copy(alpha = 0.25f), crewR * 2.1f, pt)
+        drawCircle(LeanTrackColors.ScreenBackground, crewR + 2.5.dp.toPx(), pt)
+        drawCircle(col, crewR, pt)
+    }
     drawCircle(LeanTrackColors.ScreenBackground, r + 3.dp.toPx(), me)
     drawCircle(LeanTrackColors.TelemetryCyan, r, me)
 }
@@ -100,7 +114,8 @@ internal fun LiveMap(
     speedKmh: Int?,
     trail: List<RidePoint>,
     state: LiveMapState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    crewRiders: List<CrewRider> = emptyList()
 ) {
     val ctx = LocalContext.current
     val autoZoom = 17.0 - ((speedKmh ?: 0) - 20).coerceIn(0, 60) / 30.0
@@ -121,6 +136,6 @@ internal fun LiveMap(
             }
         }
     ) {
-        drawLiveMap(ctx, size, fix, speedKmh, trail, state)
+        drawLiveMap(ctx, size, fix, speedKmh, trail, state, crewRiders)
     }
 }
