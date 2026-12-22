@@ -1,5 +1,0 @@
-LeanTrack map correction
-Restored the original map tile appearance/detail level from the uploaded baseline project.
-The previous over-darkened tile palette remap is removed.
-Existing ride route styling, orange glow, history rendering, GPS, map controls, and other project files are retained.
-Full source project ZIP. Build status not verified in this environment.
