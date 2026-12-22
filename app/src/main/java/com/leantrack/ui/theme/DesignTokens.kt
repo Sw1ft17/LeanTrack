@@ -35,14 +35,14 @@ object LeanTrackColors {
     const val USE_PURE_OLED_BLACK = false
 
     // ---- Palette ----
-    val CarbonBlack = Color(0xFF0A0C10)
+    val CarbonBlack = Color(0xFF0B0E12)
     val PureBlack = Color(0xFF000000)
-    val AsphaltSlate = Color(0xFF1B212A)
-    val CrispWhite = Color(0xFFF4F6F9)
-    val MutedSteel = Color(0xFF8C96A6)
-    val ApexOrangeRed = Color(0xFFFF4F1F)
+    val AsphaltSlate = Color(0xFF202833)
+    val CrispWhite = Color(0xFFF3F6FA)
+    val MutedSteel = Color(0xFF8793A3)
+    val ApexOrangeRed = Color(0xFF00D1FF)
     val TelemetryCyan = Color(0xFF00D1FF)
-    val SignalAmber = Color(0xFFFFB020)
+    val SignalAmber = Color(0xFFFFC247)
     /** Delete actions: muted red, distinct from the Apex Orange-Red brand colour. */
     val DestructiveRed = Color(0xFFE5484D)
 
