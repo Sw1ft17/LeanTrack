@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
@@ -39,6 +40,7 @@ private fun PillButton(
     source: MutableInteractionSource,
     textColor: Color,
     surface: Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
     content: @Composable RowScope.() -> Unit
 ) {
     val held by source.collectIsPressedAsState()
@@ -52,7 +54,7 @@ private fun PillButton(
                     .clip(CircleShape)
                     .then(surface)
                     .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                    .padding(contentPadding),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
                 content = content
@@ -77,7 +79,7 @@ fun LeanPrimaryButton(
         else -> LeanTrackColors.ApexOrangeRed
     }
     val text = if (enabled) LeanTrackColors.CarbonBlack else LeanTrackColors.CrispWhite.copy(alpha = 0.45f)
-    PillButton(onClick, modifier, enabled, source, text, Modifier.background(fill).glassSheen(CircleShape), content)
+    PillButton(onClick, modifier, enabled, source, text, Modifier.background(fill).glassSheen(CircleShape), content = content)
 }
 
 /** Secondary action: frosted glass pill. [strength] makes the glass more opaque over busy backgrounds like the map. */
@@ -87,6 +89,7 @@ fun LeanSecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     strength: Float = 1f,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
     content: @Composable RowScope.() -> Unit
 ) {
     val source = remember { MutableInteractionSource() }
@@ -95,5 +98,5 @@ fun LeanSecondaryButton(
     val surface = Modifier
         .glass(CircleShape, if (enabled) strength else strength * 0.5f)
         .background(if (pressed) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-    PillButton(onClick, modifier, enabled, source, text, surface, content)
+    PillButton(onClick, modifier, enabled, source, text, surface, contentPadding, content)
 }

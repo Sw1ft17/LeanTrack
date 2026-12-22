@@ -415,10 +415,10 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                         Spacer(Modifier.weight(1f))
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (!mapState.following) {
-                                LeanSecondaryButton(onClick = { mapState.recenter() }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Image(painter = painterResource(R.drawable.ic_fit), contentDescription = "Recenter", modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(LeanTrackColors.UnitLabel)) }
+                                LeanSecondaryButton(onClick = { mapState.recenter() }, modifier = Modifier.size(44.dp), strength = 2.2f, contentPadding = PaddingValues(0.dp)) { Image(painter = painterResource(R.drawable.ic_fit), contentDescription = "Recenter", modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(LeanTrackColors.UnitLabel)) }
                             }
-                            LeanSecondaryButton(onClick = { screen = Screen.Settings }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Image(painter = painterResource(R.drawable.ic_settings), contentDescription = "Settings", modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(LeanTrackColors.UnitLabel)) }
-                            LeanSecondaryButton(onClick = { screen = Screen.History }, modifier = Modifier.size(width = 44.dp, height = 42.dp), strength = 2.2f) { Image(painter = painterResource(R.drawable.ic_history), contentDescription = "History", modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(LeanTrackColors.UnitLabel)) }
+                            LeanSecondaryButton(onClick = { screen = Screen.Settings }, modifier = Modifier.size(44.dp), strength = 2.2f, contentPadding = PaddingValues(0.dp)) { Image(painter = painterResource(R.drawable.ic_settings), contentDescription = "Settings", modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(LeanTrackColors.UnitLabel)) }
+                            LeanSecondaryButton(onClick = { screen = Screen.History }, modifier = Modifier.size(44.dp), strength = 2.2f, contentPadding = PaddingValues(0.dp)) { Image(painter = painterResource(R.drawable.ic_history), contentDescription = "History", modifier = Modifier.size(22.dp), colorFilter = ColorFilter.tint(LeanTrackColors.UnitLabel)) }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
