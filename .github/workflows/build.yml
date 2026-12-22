@@ -1,49 +1,58 @@
 name: Build APK
+
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '.github/workflows/**'
+      - 'build-log.txt'
   workflow_dispatch:
+
 permissions:
-  contents: write
+  contents: read
+
 env:
   CARTO_KEY: ${{ secrets.CARTO_KEY }}
   SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
   SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Unpack ZIP
-        run: |
-          if [ -f LeanTrack.zip ]; then
-            unzip -o LeanTrack.zip
-            rm LeanTrack.zip
-            git config user.name github-actions
-            git config user.email github-actions@github.com
-            git add -A
-            git commit -m "Unpack LeanTrack.zip"
-            git push
-          fi
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: "8.10.2"
+          gradle-version: "8.12"
       - name: Build
         shell: bash
-        run: gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build-log.txt
-      - name: Save log to repo on failure
-        if: failure()
         run: |
-          git config user.name github-actions
-          git config user.email github-actions@github.com
-          git add -f build-log.txt
-          git commit -m "Build log"
-          git push
-      - uses: actions/upload-artifact@v6
+          set -o pipefail
+          for attempt in 1 2; do
+            if gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build-log.txt; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 1 ] && grep -q "Received status code 429" build-log.txt; then
+              echo "Maven Central returned HTTP 429; waiting 30s before retrying once..."
+              sleep 30
+              continue
+            fi
+            exit 1
+          done
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-log
+          path: build-log.txt
+          if-no-files-found: ignore
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v6
         with:
           name: LeanTrack-apk
           path: app/build/outputs/apk/debug/app-debug.apk
