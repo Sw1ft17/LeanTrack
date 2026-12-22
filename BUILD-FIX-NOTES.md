@@ -18,3 +18,16 @@
 ## Packaging note (`LeanTrack.zip`)
 - `.github/workflows/build.yml` is intentionally excluded from `LeanTrack.zip` so GitHub Actions' `Unpack ZIP` step can commit and push unpacked files to `main` without hitting the `GITHUB_TOKEN` `workflows` permission block.
 - All 4 `:app:compileDebugKotlin` errors from Actions run `138071514353` (`CrewManager.kt` lines 16 and 228, and `GlassButtons.kt` duplicate `PaddingValues` import) are fixed inside this ZIP, along with `build.gradle.kts` (`AGP 8.9.1`, `Kotlin 2.4.21`) and `app/build.gradle.kts` (`compileSdk = 36`, `lifecycle-runtime-compose:2.8.7`).
+
+## Round 3 (Merged Crew Up timeout/GPS-decoupling + Logs viewer + flat upload ZIP — v0.0.2-fix1)
+- **Base & assets:** Built flat from `LeanTrack-main.zip` (latest `LiveMap.kt`, `MapTiles.kt`, `HistoryScreens.kt`, `GlassButtons.kt`, `app/debug.p12`, and all 4 PNG drawables in `app/src/main/res/drawable-nodpi/`). `.github/` is intentionally excluded so GitHub Actions' `Unpack ZIP` step can commit & push unpacked files to `main` cleanly.
+- **Crew Up fixes (`CrewManager.kt`, `CrewModels.kt`, `CrewScreen.kt`, `app/build.gradle.kts`):**
+  - Sanitized `CARTO_KEY`, `SUPABASE_URL` (trailing `/` stripped), and `SUPABASE_KEY` during `BuildConfig` generation and runtime.
+  - Added `withTimeout` guards on auth (10s), channel subscribe (15s), presence track (10s), broadcast (5s), and cleanup (3s), with `CancellationException` rethrown first and a working **Cancel joining** action.
+  - Decoupled GPS lock from host/join (`hasLocalGps`, `updateLocalLocation` wired from `MainActivity.kt` location callbacks).
+  - Kept `channel.presenceChangeFlow()` without invalid top-level import, and kept `JsonObject` payload for `channel.track(payload)`.
+  - Added `CrewManager.configSummary()` (non-secret host / key type / key length diagnostics).
+- **Diagnostics (`AppLog.kt`, `LogsScreen.kt`, `SettingsScreen.kt`, `MainActivity.kt`):**
+  - Unified in-memory ring buffer (400 entries) with persisted uncaught crash log (`last_crash.log`), `d()`/`i()`/`w()`/`e()`, and `entries`/`lines` StateFlows.
+  - Added `Settings -> App logs` screen with All/Crew filter, header diagnostics, Copy, and Clear, plus the collapsible `DIAGNOSTICS` panel inside `CrewScreen`.
+- **Versioning:** Bumped `versionCode` to `6` and `versionName` to `0.0.2-fix1` so Android installs cleanly over `v0.0.2`.

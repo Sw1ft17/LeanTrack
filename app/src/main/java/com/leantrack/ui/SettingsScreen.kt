@@ -41,7 +41,8 @@ fun SettingsScreen(
     liveTrail: Boolean,
     onLiveTrail: (Boolean) -> Unit,
     glassUi: Boolean,
-    onGlassUi: (Boolean) -> Unit
+    onGlassUi: (Boolean) -> Unit,
+    onOpenLogs: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
@@ -62,12 +63,24 @@ fun SettingsScreen(
         SettingRow("Recent live trail", "Show a short trail behind you; clears after 3 minutes stopped", liveTrail, onLiveTrail)
         Text("APPEARANCE", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp)
         SettingRow("Glass UI", "Use LeanTrack's frosted glass panels and buttons", glassUi, onGlassUi)
+        Text("DIAGNOSTICS", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp)
+        Row(
+            Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).clickable(onClick = onOpenLogs)
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("App logs", color = LeanTrackColors.CrispWhite, fontSize = 16.sp)
+                Text("View and copy live Crew Up, GPS, and error logs", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+            }
+            Text("›", color = LeanTrackColors.UnitLabel, fontSize = 22.sp)
+        }
         Text("ABOUT LEANTRACK", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp)
         Column(
             Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text("LeanTrack v0.0.2 · Draft", color = LeanTrackColors.CrispWhite, fontSize = 16.sp)
+            Text("LeanTrack v0.0.2-fix1 · Draft", color = LeanTrackColors.CrispWhite, fontSize = 16.sp)
             Text("Live lean and GPS ride telemetry", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
             Text(
                 "GitHub repository ↗",

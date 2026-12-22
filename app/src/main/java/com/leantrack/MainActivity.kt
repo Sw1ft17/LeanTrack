@@ -68,6 +68,7 @@ import com.leantrack.ride.RidePoint
 import com.leantrack.ride.RideRecorder
 import com.leantrack.ride.RideStore
 import com.leantrack.ui.CrewScreen
+import com.leantrack.ui.LogsScreen
 import com.leantrack.ui.FadingCompass
 import com.leantrack.ui.HistoryScreen
 import com.leantrack.ui.LiveFix
@@ -94,6 +95,7 @@ private sealed interface Screen {
     data object History : Screen
     data object Settings : Screen
     data object Crew : Screen
+    data object Logs : Screen
     data class Detail(val id: Long) : Screen
 }
 
@@ -138,6 +140,8 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         sensors = getSystemService(SensorManager::class.java)
         locations = getSystemService(LocationManager::class.java)
         RideStore.recoverParts(applicationContext, RideRecorder.activeId)
+        AppLog.init(applicationContext)
+        AppLog.i("LeanTrack", AppLog.buildHeader())
         CrewManager.init(applicationContext)
         if (savedInstanceState == null) askLocation.launch(permissionsToAsk())
         setContent {
@@ -156,13 +160,15 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                     onOpen = { screen = Screen.Detail(it) }
                                 )
                                 Screen.Crew -> CrewScreen(onBack = { screen = Screen.Dashboard })
+                                Screen.Logs -> LogsScreen(onBack = { screen = Screen.Settings })
                                 Screen.Settings -> SettingsScreen(
                                     onBack = { screen = Screen.Dashboard },
                                     showLean = showLeanHud, onShowLean = { saveSetting("show_lean_hud", it); showLeanHud = it },
                                     showSpeed = showSpeedHud, onShowSpeed = { saveSetting("show_speed_hud", it); showSpeedHud = it },
                                     heatMap = heatMapEnabled, onHeatMap = { saveSetting("heat_map", it); heatMapEnabled = it },
                                     liveTrail = liveTrailEnabled, onLiveTrail = { saveSetting("live_trail", it); liveTrailEnabled = it; if (!it) livePoints.clear() },
-                                    glassUi = glassUiEnabled, onGlassUi = { saveSetting("glass_ui", it); glassUiEnabled = it }
+                                    glassUi = glassUiEnabled, onGlassUi = { saveSetting("glass_ui", it); glassUiEnabled = it },
+                                    onOpenLogs = { screen = Screen.Logs }
                                 )
                                 is Screen.Detail -> RideDetailScreen(
                                     id = s.id,
@@ -201,6 +207,11 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
             if (fix == null && recent != null) {
                 fix = LiveFix(recent.latitude, recent.longitude, if (recent.hasBearing()) recent.bearing else lastBearing)
             }
+            if (recent != null) {
+                val f = fix ?: LiveFix(recent.latitude, recent.longitude, if (recent.hasBearing()) recent.bearing else lastBearing)
+                val recentKmh = if (recent.hasSpeed() && recent.speed >= 0.8f) (recent.speed * 3.6f).roundToInt() else (kmh ?: 0)
+                CrewManager.updateLocalLocation(f.lat, f.lon, f.bearing, recentKmh)
+            }
             if (fine && LocationManager.GPS_PROVIDER in locations.allProviders) {
                 locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this)
             }
@@ -208,9 +219,9 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                 locations.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2500L, 0f, this)
             }
         } catch (e: SecurityException) {
-            android.util.Log.w("LeanTrack", "Location permission missing while starting updates", e)
+            AppLog.w("LeanTrack", "Location permission missing while starting updates", e)
         } catch (e: IllegalArgumentException) {
-            android.util.Log.w("LeanTrack", "Location provider unavailable", e)
+            AppLog.w("LeanTrack", "Location provider unavailable", e)
         }
     }
 
@@ -304,6 +315,12 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
     override fun onLocationChanged(location: Location) {
         if (location.hasBearing() && location.speed > 1.5f) lastBearing = location.bearing
         fix = LiveFix(location.latitude, location.longitude, lastBearing)
+        val locKmh = if (location.hasSpeed()) {
+            if (location.speed < 0.8f) 0 else (location.speed * 3.6f).roundToInt()
+        } else {
+            kmh ?: 0
+        }
+        CrewManager.updateLocalLocation(location.latitude, location.longitude, lastBearing, locKmh)
         if (!location.hasSpeed()) return
         engine.speed = location.speed
         engine.speedAt = SystemClock.elapsedRealtime()

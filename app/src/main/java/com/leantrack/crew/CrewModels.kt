@@ -50,5 +50,6 @@ data class CrewUiState(
     val roomCode: String = "",
     val riderName: String = "Rider",
     val statusMessage: String = "Optional multiplayer via Supabase Realtime",
-    val riders: List<CrewRider> = emptyList()
+    val riders: List<CrewRider> = emptyList(),
+    val hasLocalGps: Boolean = false
 )

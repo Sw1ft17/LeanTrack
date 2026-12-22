@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,14 +16,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -35,9 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.leantrack.AppLog
 import com.leantrack.crew.CrewConnectionStatus
 import com.leantrack.crew.CrewManager
 import com.leantrack.crew.CrewRider
@@ -61,8 +67,10 @@ fun CrewScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val ctx = LocalContext.current
     val ui by CrewManager.state.collectAsState()
+    val logLines by AppLog.lines.collectAsState()
     var name by remember(ui.riderName) { mutableStateOf(ui.riderName) }
     var room by remember(ui.roomCode) { mutableStateOf(ui.roomCode) }
+    var showLog by remember { mutableStateOf(false) }
 
     val connected = ui.status == CrewConnectionStatus.CONNECTED || ui.status == CrewConnectionStatus.RECONNECTING
     val busy = ui.status == CrewConnectionStatus.CONNECTING
@@ -73,6 +81,12 @@ fun CrewScreen(onBack: () -> Unit) {
         CrewConnectionStatus.ERROR -> LeanTrackColors.HeatRed
         CrewConnectionStatus.NOT_CONFIGURED -> LeanTrackColors.MutedSteel
         CrewConnectionStatus.IDLE -> LeanTrackColors.TelemetryCyan
+    }
+
+    val messageColor = when (ui.status) {
+        CrewConnectionStatus.ERROR -> LeanTrackColors.HeatRed
+        CrewConnectionStatus.CONNECTING, CrewConnectionStatus.RECONNECTING -> LeanTrackColors.SignalAmber
+        else -> LeanTrackColors.UnitLabel
     }
 
     Column(
@@ -123,9 +137,30 @@ fun CrewScreen(onBack: () -> Unit) {
             Text(
                 if (connected) "Share code ${ui.roomCode} with your crew — anyone who joins appears live on the map."
                 else ui.statusMessage,
-                color = LeanTrackColors.UnitLabel,
+                color = messageColor,
                 fontSize = 12.sp
             )
+
+            // Separate GPS status so riders can tell satellite lock apart from room connection.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .background(
+                            if (ui.hasLocalGps) LeanTrackColors.HeatGreen else LeanTrackColors.SignalAmber,
+                            CircleShape
+                        )
+                )
+                Text(
+                    if (ui.hasLocalGps) "GPS: Live fix ready"
+                    else "GPS: Waiting for lock (joining won't wait · enable Precise Location or step outdoors)",
+                    color = if (ui.hasLocalGps) LeanTrackColors.HeatGreen else LeanTrackColors.UnitLabel,
+                    fontSize = 11.sp
+                )
+            }
 
             OutlinedTextField(
                 value = name,
@@ -176,22 +211,29 @@ fun CrewScreen(onBack: () -> Unit) {
                         modifier = Modifier.weight(1f).height(46.dp)
                     ) { Text("Leave crew", fontSize = 14.sp) }
                 }
+            } else if (busy) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LeanSecondaryButton(
+                        onClick = { CrewManager.leaveRoom("Join cancelled") },
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) { Text("Cancel joining", fontSize = 14.sp) }
+                }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     LeanSecondaryButton(
                         onClick = {
                             val code = generateRoomCode()
                             room = code
-                            CrewManager.joinRoom(ctx, name, code)
+                            CrewManager.joinRoom(ctx, name, code, isHost = true)
                         },
-                        enabled = !busy && ui.configured,
+                        enabled = ui.configured,
                         modifier = Modifier.weight(1f).height(48.dp)
                     ) { Text("Host new", fontSize = 14.sp) }
                     LeanPrimaryButton(
-                        onClick = { CrewManager.joinRoom(ctx, name, room) },
-                        enabled = !busy && ui.configured && room.isNotBlank(),
+                        onClick = { CrewManager.joinRoom(ctx, name, room, isHost = false) },
+                        enabled = ui.configured && room.isNotBlank(),
                         modifier = Modifier.weight(1f).height(48.dp)
-                    ) { Text(if (busy) "Joining…" else "Join room", fontSize = 14.sp) }
+                    ) { Text("Join room", fontSize = 14.sp) }
                 }
             }
         }
@@ -219,6 +261,77 @@ fun CrewScreen(onBack: () -> Unit) {
             ) {
                 items(ui.riders, key = { it.riderId }) { rider ->
                     CrewRiderRow(rider)
+                }
+            }
+        }
+
+        // Collapsible on-device diagnostics panel for handshake/timeout inspection.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .glass(RoundedCornerShape(14.dp), 0.9f)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { showLog = !showLog },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (showLog) "DIAGNOSTICS (${logLines.size}) ▾" else "DIAGNOSTICS (${logLines.size}) ▸",
+                    color = LeanTrackColors.MutedSteel,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.weight(1f))
+                if (showLog) {
+                    Text(
+                        "Copy",
+                        Modifier
+                            .clickable {
+                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                cm?.setPrimaryClip(ClipData.newPlainText("LeanTrack Crew Log", AppLog.dump(headerExtra = CrewManager.configSummary())))
+                                Toast.makeText(ctx, "Diagnostics copied", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(horizontal = 8.dp),
+                        color = LeanTrackColors.TelemetryCyan,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Clear",
+                        Modifier
+                            .clickable { AppLog.clear() }
+                            .padding(start = 4.dp),
+                        color = LeanTrackColors.MutedSteel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                } else {
+                    Text("Tap to inspect", color = LeanTrackColors.UnitLabel, fontSize = 11.sp)
+                }
+            }
+            if (showLog) {
+                val vScroll = rememberScrollState()
+                val hScroll = rememberScrollState()
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp, max = 160.dp)
+                        .background(LeanTrackColors.ScreenBackground.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                        .padding(8.dp)
+                        .verticalScroll(vScroll)
+                        .horizontalScroll(hScroll)
+                ) {
+                    Text(
+                        if (logLines.isEmpty()) "No events logged yet." else logLines.joinToString("\n"),
+                        color = LeanTrackColors.CrispWhite,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = 14.sp
+                    )
                 }
             }
         }
@@ -250,8 +363,12 @@ private fun CrewRiderRow(rider: CrewRider) {
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                if (rider.lat != null && rider.lon != null) "GPS live" else "Waiting for GPS…",
-                color = LeanTrackColors.UnitLabel,
+                when {
+                    rider.lat != null && rider.lon != null -> "GPS live"
+                    rider.isSelf -> "Waiting for GPS… (move outdoors / Precise)"
+                    else -> "Waiting for GPS…"
+                },
+                color = if (rider.lat != null && rider.lon != null) LeanTrackColors.HeatGreen else LeanTrackColors.UnitLabel,
                 fontSize = 12.sp
             )
         }

@@ -13,16 +13,28 @@ android {
         applicationId = "com.leantrack"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
+        versionCode = 6
+        fun cleanEnv(name: String): String =
+            (System.getenv(name) ?: "")
+                .trim()
+                .removeSurrounding("\"")
+                .removeSurrounding("'")
+                .replace("\r", "")
+                .replace("\n", "")
+                .trim()
+
+        fun escapeBuildConfig(value: String): String =
+            value.replace("\\", "\\\\").replace("\"", "\\\"")
+
         // Map tile key comes from the CARTO_KEY build secret, never from the repo. Empty means the OpenStreetMap fallback.
-        val cartoKey = (System.getenv("CARTO_KEY") ?: "").trim()
+        val cartoKey = escapeBuildConfig(cleanEnv("CARTO_KEY"))
         buildConfigField("String", "CARTO_KEY", "\"$cartoKey\"")
         // Supabase Crew Up multiplayer secrets (publishable/anon client key only). Empty disables online Crew gracefully.
-        val supabaseUrl = (System.getenv("SUPABASE_URL") ?: "").trim()
-        val supabaseKey = (System.getenv("SUPABASE_KEY") ?: "").trim()
+        val supabaseUrl = escapeBuildConfig(cleanEnv("SUPABASE_URL").trimEnd('/'))
+        val supabaseKey = escapeBuildConfig(cleanEnv("SUPABASE_KEY"))
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_KEY", "\"$supabaseKey\"")
-        versionName = "0.0.2"
+        versionName = "0.0.2-fix1"
     }
 
     signingConfigs {
