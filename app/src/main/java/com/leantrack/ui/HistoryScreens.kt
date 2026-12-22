@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -40,10 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -72,6 +73,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 // ---------------------------------------------------------------------------------------------
 // Formatting
@@ -355,33 +357,151 @@ private class RouteProjection(points: List<RidePoint>, width: Float, height: Flo
     }
 }
 
-/** Triangle marker: up for top speed, pointing left or right for the lean peaks. */
-private fun DrawScope.drawPeak(kind: Peak, at: Offset, selected: Boolean) {
-    val r = (if (selected) 14.dp else 10.dp).toPx()
-    val shape = Path().apply {
-        when (kind) {
-            Peak.SPEED -> {
-                moveTo(at.x, at.y - r)
-                lineTo(at.x + r, at.y + r)
-                lineTo(at.x - r, at.y + r)
-            }
-            Peak.LEFT -> {
-                moveTo(at.x - r, at.y)
-                lineTo(at.x + r, at.y - r)
-                lineTo(at.x + r, at.y + r)
-            }
-            Peak.RIGHT -> {
-                moveTo(at.x + r, at.y)
-                lineTo(at.x - r, at.y - r)
-                lineTo(at.x - r, at.y + r)
-            }
-        }
-        close()
+/** Telemetry badge marker: speedometer dial for top speed, tilted lean-angle wedge for L/R peaks. */
+private fun DrawScope.drawPeak(
+    kind: Peak,
+    at: Offset,
+    radiusPx: Float,
+    selected: Boolean,
+    withHalo: Boolean = true
+) {
+    val r = radiusPx
+    val rimColor = if (kind == Peak.SPEED) LeanTrackColors.CrispWhite else LeanTrackColors.ApexOrangeRed
+    if (withHalo) {
+        drawCircle(LeanTrackColors.ScreenBackground, r * 1.24f, at)
     }
-    drawPath(shape, LeanTrackColors.ScreenBackground, style = Stroke(width = 6.dp.toPx(), join = StrokeJoin.Round))
-    drawPath(shape, if (kind == Peak.SPEED) LeanTrackColors.CrispWhite else LeanTrackColors.ApexOrangeRed)
     if (selected) {
-        drawPath(shape, LeanTrackColors.CrispWhite, style = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Round))
+        val ringColor = if (kind == Peak.SPEED) LeanTrackColors.TelemetryCyan else LeanTrackColors.CrispWhite
+        drawCircle(ringColor, r * 1.15f, at, style = Stroke(width = (r * 0.14f).coerceAtLeast(1.5.dp.toPx())))
+    }
+    drawCircle(LeanTrackColors.ScreenBackground, r, at)
+    drawCircle(rimColor, r, at, style = Stroke(width = (r * 0.15f).coerceAtLeast(1.4.dp.toPx())))
+
+    when (kind) {
+        Peak.SPEED -> {
+            val gr = r * 0.56f
+            val gcy = at.y + r * 0.08f
+            val arcTopLeft = Offset(at.x - gr, gcy - gr)
+            val arcSize = Size(gr * 2f, gr * 2f)
+            // Base dial track
+            drawArc(
+                color = LeanTrackColors.MutedSteel,
+                startAngle = 145f,
+                sweepAngle = 250f,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = (r * 0.13f).coerceAtLeast(1.2f), cap = StrokeCap.Round)
+            )
+            // High-speed arc segment
+            drawArc(
+                color = LeanTrackColors.CrispWhite,
+                startAngle = 255f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = (r * 0.14f).coerceAtLeast(1.2f), cap = StrokeCap.Round)
+            )
+            // Redline accent at peak end of dial
+            drawArc(
+                color = LeanTrackColors.ApexOrangeRed,
+                startAngle = 355f,
+                sweepAngle = 40f,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = (r * 0.15f).coerceAtLeast(1.3f), cap = StrokeCap.Round)
+            )
+            // Needle pointing into peak speed (~2 o'clock)
+            val rad = Math.toRadians(330.0)
+            val tip = Offset(
+                at.x + gr * 0.88f * cos(rad).toFloat(),
+                gcy + gr * 0.88f * sin(rad).toFloat()
+            )
+            drawLine(
+                color = LeanTrackColors.CrispWhite,
+                start = Offset(at.x, gcy),
+                end = tip,
+                strokeWidth = (r * 0.15f).coerceAtLeast(1.3f),
+                cap = StrokeCap.Round
+            )
+            drawCircle(LeanTrackColors.CrispWhite, r * 0.14f, Offset(at.x, gcy))
+        }
+        Peak.LEFT, Peak.RIGHT -> {
+            val baseY = at.y + r * 0.36f
+            val lineHalf = r * 0.56f
+            val sign = if (kind == Peak.LEFT) -1f else 1f
+            val tiltDeg = 42f
+            val rad = Math.toRadians(tiltDeg.toDouble())
+            val armLen = r * 0.82f
+            val pivot = Offset(at.x, baseY)
+            val topVert = Offset(at.x, baseY - armLen * 0.90f)
+            val tip = Offset(
+                at.x + sign * armLen * sin(rad).toFloat(),
+                baseY - armLen * cos(rad).toFloat()
+            )
+            // Shaded angle wedge sweeping from vertical reference toward the leaned bar
+            val arcR = armLen * 0.62f
+            val arcTopLeft = Offset(at.x - arcR, baseY - arcR)
+            val arcSize = Size(arcR * 2f, arcR * 2f)
+            val wedgeStart = if (kind == Peak.LEFT) 270f - tiltDeg else 270f
+            drawArc(
+                color = LeanTrackColors.ApexOrangeRed.copy(alpha = 0.38f),
+                startAngle = wedgeStart,
+                sweepAngle = tiltDeg,
+                useCenter = true,
+                topLeft = arcTopLeft,
+                size = arcSize
+            )
+            drawArc(
+                color = LeanTrackColors.HeatOrange,
+                startAngle = wedgeStart,
+                sweepAngle = tiltDeg,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = (r * 0.08f).coerceAtLeast(0.9f), cap = StrokeCap.Round)
+            )
+            // Ground line & vertical 0-degree reference hairline
+            drawLine(
+                color = LeanTrackColors.MutedSteel,
+                start = Offset(at.x - lineHalf, baseY),
+                end = Offset(at.x + lineHalf, baseY),
+                strokeWidth = (r * 0.10f).coerceAtLeast(1.0f),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = LeanTrackColors.MutedSteel.copy(alpha = 0.85f),
+                start = pivot,
+                end = topVert,
+                strokeWidth = (r * 0.075f).coerceAtLeast(0.9f),
+                cap = StrokeCap.Round
+            )
+            // Bold leaned indicator bar + crisp tip dot
+            drawLine(
+                color = LeanTrackColors.ApexOrangeRed,
+                start = pivot,
+                end = tip,
+                strokeWidth = (r * 0.18f).coerceAtLeast(1.5f),
+                cap = StrokeCap.Round
+            )
+            drawCircle(LeanTrackColors.CrispWhite, r * 0.12f, tip)
+            drawCircle(LeanTrackColors.ApexOrangeRed, r * 0.10f, pivot)
+        }
+    }
+}
+
+@Composable
+private fun PeakLegendBadge(kind: Peak, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        drawPeak(
+            kind = kind,
+            at = center,
+            radiusPx = size.minDimension / 2f - 1.5.dp.toPx(),
+            selected = false,
+            withHalo = false
+        )
     }
 }
 
@@ -411,7 +531,8 @@ private fun RouteView(
     }
     val ctx = LocalContext.current
     val tiles = remember(proj) { proj.tiles() }
-    val shown = remember(proj, markers) { spreadMarkers(markers.map { proj.at(it.index) }, pad / 28f * 30f) }
+    val minMarkerGap = with(LocalDensity.current) { 36.dp.toPx() }
+    val shown = remember(proj, markers, minMarkerGap) { spreadMarkers(markers.map { proj.at(it.index) }, minMarkerGap) }
     Box(modifier) {
     Canvas(
         Modifier
@@ -428,7 +549,7 @@ private fun RouteView(
             }
             .pointerInput(proj, markers) {
                 detectTapGestures { tap ->
-                    val reach = 32.dp.toPx()
+                    val reach = 36.dp.toPx()
                     var nearest: Marker? = null
                     var nearestDist = Float.MAX_VALUE
                     for (m in markers) {
@@ -464,7 +585,9 @@ private fun RouteView(
         drawCircle(LeanTrackColors.CrispWhite, pin, last)
         drawCircle(LeanTrackColors.ScreenBackground, pin / 2.2f, last)
         for (m in markers) {
-            drawPeak(m.kind, shown[markers.indexOf(m)], m === selected)
+            val isSelected = m === selected
+            val badgeRadius = (if (isSelected) 17.dp else 13.5.dp).toPx()
+            drawPeak(m.kind, shown[markers.indexOf(m)], badgeRadius, isSelected)
         }
     }
     if (heatMapEnabled) Legend(mode, Modifier.align(Alignment.TopStart).padding(8.dp))
@@ -584,11 +707,34 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                 )
             }
             val sel = selected
-            Text(
-                if (sel == null) "Tap a marker for details" else markerInfo(sel, ride.points),
-                color = if (sel == null) LeanTrackColors.UnitLabel else LeanTrackColors.CrispWhite,
-                fontSize = 15.sp
-            )
+            if (sel == null) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        PeakLegendBadge(Peak.SPEED)
+                        Text("Top speed", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PeakLegendBadge(Peak.LEFT)
+                        PeakLegendBadge(Peak.RIGHT)
+                        Text("Lean L/R", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("Tap for details", color = LeanTrackColors.MutedSteel, fontSize = 12.sp)
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PeakLegendBadge(sel.kind)
+                    Text(markerInfo(sel, ride.points), color = LeanTrackColors.CrispWhite, fontSize = 14.sp)
+                }
+            }
             Spacer(Modifier.height(8.dp))
         }
     }
