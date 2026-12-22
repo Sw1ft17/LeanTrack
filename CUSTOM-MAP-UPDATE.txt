@@ -1,0 +1,14 @@
+LeanTrack — Circuit Map Skin update
+
+This is the complete Android source project based on the uploaded LeanTrack-main.zip.
+
+Map update:
+- Adds a stronger bespoke LeanTrack graphite / steel palette remap for CARTO Dark Matter raster tiles.
+- Separates dark land, cool blue water, muted green areas, neighborhood streets, local roads, arterials, major road details, and bright labels into distinct target colors.
+- Recolors decoded tiles in memory; original downloaded provider tiles remain unchanged in the tile cache.
+- Keeps map projection, GPS follow mode, zoom/pan, ride trail/lean coloring, tile loading, OSM fallback, and attribution unchanged.
+- OSM fallback still uses the existing dark inversion when CARTO_KEY is absent.
+
+Build:
+Upload/extract the full project into your LeanTrack GitHub repo and run the existing Actions workflow.
+This source ZIP has not been compiled in this environment. Inspect the GitHub Actions result before installing the APK.
