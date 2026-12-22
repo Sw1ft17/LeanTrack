@@ -94,6 +94,6 @@ fun LeanSecondaryButton(
     val text = if (enabled) LeanTrackColors.CrispWhite else LeanTrackColors.MutedSteel.copy(alpha = 0.45f)
     val surface = Modifier
         .glass(CircleShape, if (enabled) strength else strength * 0.5f)
-        .background(if (pressed) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+        .background(if (pressed) Color.White.copy(alpha = 0.10f) else Color.Transparent)
     PillButton(onClick, modifier, enabled, source, text, surface, content)
 }

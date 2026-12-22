@@ -352,6 +352,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                     val box = Size(radius * 2, radius * 2)
                                     val style = Stroke(w, cap = StrokeCap.Round)
                                     drawArc(LeanTrackColors.GaugeTrack, 180f, 180f, false, topLeft, box, style = style)
+                                    drawArc(Color.White.copy(alpha = 0.24f), 180f, 180f, false, topLeft, box, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
                                     drawArc(leanColor, 270f, lean.coerceIn(-60f, 60f) * 1.5f, false, topLeft, box, style = style)
                                     for (mark in floatArrayOf(-maxL, maxR)) {
                                         val a = (270f + mark.coerceIn(-60f, 60f) * 1.5f) * PI.toFloat() / 180f

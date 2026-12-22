@@ -20,11 +20,11 @@ import androidx.compose.ui.unit.dp
 
 val LocalGlassTilt = compositionLocalOf { 0f }
 
-/** Clean opaque telemetry card: no fake blur, sheen or bright glass rims. */
+/** Frosted, translucent telemetry surface: lets the map softly show through while keeping text legible. */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp), strength: Float = 1f): Modifier =
     this.clip(shape)
-        .background(LeanTrackColors.AsphaltSlate)
-        .border(1.dp, Color.White.copy(alpha = 0.055f), shape)
+        .background(LeanTrackColors.ObsidianSurface)
+        .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
 
 fun Modifier.glassSheen(shape: Shape): Modifier =
     this.clip(shape).border(1.dp, Color.White.copy(alpha = 0.10f), shape)
@@ -44,6 +44,6 @@ fun GlassPanel(
     strength: Float = 1.6f,
     content: @Composable BoxScope.() -> Unit
 ) {
-    Box(modifier.clip(shape).background(LeanTrackColors.AsphaltSlate)
-        .border(1.dp, Color.White.copy(alpha = 0.08f), shape), content = content)
+    Box(modifier.clip(shape).background(LeanTrackColors.ObsidianSurface)
+        .border(1.dp, Color.White.copy(alpha = 0.18f), shape), content = content)
 }
