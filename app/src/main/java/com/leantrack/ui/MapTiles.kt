@@ -33,6 +33,18 @@ private val DarkTiles = ColorFilter.colorMatrix(
     )
 )
 
+/** Subtle cool graphite grade for CARTO's stock dark tiles. */
+private val LeanTrackCartoTone = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            0.92f, 0.04f, 0.02f, 0f, 0f,
+            0.03f, 0.91f, 0.06f, 0f, 0f,
+            0.02f, 0.08f, 0.94f, 0f, 3f,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+)
+
 private val cartoKey: String = com.leantrack.BuildConfig.CARTO_KEY
 private val useCarto = cartoKey.isNotBlank()
 
@@ -201,7 +213,9 @@ internal fun DrawScope.drawTiles(ctx: Context, tiles: List<Tile>) {
             TileCache.get(ctx, Tile(t.z - 2, t.x shr 2, t.y shr 2, Offset.Zero, 0f))
         }
     }
-    val filter = if (useCarto) null else DarkTiles
+    // CARTO's raster basemap can't be restyled feature-by-feature; apply a restrained cool grade.
+    // Keep the existing OSM fallback's dark inversion untouched.
+    val filter = if (useCarto) LeanTrackCartoTone else DarkTiles
     for (t in tiles) {
         val dst = IntOffset(t.at.x.roundToInt(), t.at.y.roundToInt())
         val s = ceil(t.size).toInt() + 1
