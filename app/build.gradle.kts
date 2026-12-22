@@ -12,11 +12,11 @@ android {
         applicationId = "com.leantrack"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
+        versionCode = 4
         // Map tile key comes from the CARTO_KEY build secret, never from the repo. Empty means the OpenStreetMap fallback.
         val cartoKey = (System.getenv("CARTO_KEY") ?: "").trim()
         buildConfigField("String", "CARTO_KEY", "\"$cartoKey\"")
-        versionName = "0.0.1a1"
+        versionName = "0.0.1a2"
     }
 
     signingConfigs {
@@ -47,5 +47,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.animation:animation")
     implementation("androidx.activity:activity-compose:1.9.3")
 }
