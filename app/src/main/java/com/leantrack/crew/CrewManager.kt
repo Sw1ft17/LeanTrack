@@ -13,7 +13,6 @@ import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.broadcast
 import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
-import io.github.jan.supabase.realtime.presenceChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import java.util.Locale
 import java.util.UUID
 
@@ -225,11 +225,14 @@ object CrewManager {
 
                 channel.subscribe(blockUntilSubscribed = true)
                 channel.track(
-                    CrewPresenceState(
-                        riderId = riderId,
-                        name = name,
-                        joinedAtMs = System.currentTimeMillis()
-                    )
+                    json.encodeToJsonElement(
+                        CrewPresenceState.serializer(),
+                        CrewPresenceState(
+                            riderId = riderId,
+                            name = name,
+                            joinedAtMs = System.currentTimeMillis()
+                        )
+                    ).jsonObject
                 )
 
                 _state.update {
