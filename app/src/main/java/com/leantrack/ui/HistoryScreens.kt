@@ -226,8 +226,7 @@ fun HistoryScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
         if (rides.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
-                    "No rides yet.
-Hit Start ride on the dashboard.",
+                    "No rides yet.\nHit Start ride on the dashboard.",
                     color = LeanTrackColors.UnitLabel,
                     textAlign = TextAlign.Center
                 )
