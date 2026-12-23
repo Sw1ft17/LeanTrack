@@ -1,8 +1,6 @@
 package com.leantrack.ui.theme
 
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,14 +41,12 @@ private fun PillButton(
     contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
     content: @Composable RowScope.() -> Unit
 ) {
-    val held by source.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(if (held) 0.95f else 1f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "press")
     CompositionLocalProvider(LocalContentColor provides textColor) {
         ProvideTextStyle(MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)) {
             Row(
                 modifier
                     .graphicsLayer { shadowElevation = 10.dp.toPx(); shape = CircleShape; clip = false }
-                    .defaultMinSize(minHeight = 44.dp)
+                    .defaultMinSize(minHeight = 40.dp)
                     .clip(CircleShape)
                     .then(surface)
                     .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)

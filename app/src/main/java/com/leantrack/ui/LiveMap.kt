@@ -6,9 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +17,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -38,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.leantrack.crew.CrewRider
 import com.leantrack.ride.RidePoint
 import com.leantrack.ui.theme.LeanTrackColors
-import com.leantrack.ui.theme.glass
+import com.leantrack.ui.theme.GlassPanel
 import com.leantrack.ui.theme.leanColorFor
 import kotlin.math.abs
 import kotlin.math.cos
@@ -194,7 +193,9 @@ internal fun FadingCompass(
     rotationDeg: Float,
     visible: Boolean,
     onResetNorth: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backdrop: (DrawScope.(Size) -> Unit)? = null,
+    backdropSize: Size = Size.Zero
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -202,16 +203,20 @@ internal fun FadingCompass(
         exit = fadeOut(tween(260)),
         modifier = modifier
     ) {
-        Box(
-            Modifier
-                .size(44.dp)
-                .glass(CircleShape, 2.2f)
+        GlassPanel(
+            modifier = Modifier
+                .size(42.dp)
                 .semantics {
                     role = Role.Button
                     contentDescription = "Reset map to North"
-                }
-                .clickable(onClick = onResetNorth),
-            contentAlignment = androidx.compose.ui.Alignment.Center
+                },
+            shape = CircleShape,
+            backdrop = backdrop,
+            backdropSize = backdropSize,
+            strength = 1.0f,
+            blurRadius = 14.dp,
+            contentAlignment = Alignment.Center,
+            onClick = onResetNorth
         ) {
             Canvas(Modifier.size(24.dp)) {
                 val r = size.minDimension / 2f

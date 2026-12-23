@@ -41,7 +41,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -60,7 +59,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -88,10 +89,11 @@ import com.leantrack.ui.theme.LeanPrimaryButton
 import com.leantrack.ui.theme.LeanSecondaryButton
 import com.leantrack.ui.theme.LeanTrackColorScheme
 import com.leantrack.ui.theme.LeanTrackColors
+import com.leantrack.ui.theme.LocalGlassBackdropOrigin
 import com.leantrack.ui.theme.LocalGlassEnabled
 import com.leantrack.ui.theme.LocalGlassTilt
 import com.leantrack.ui.theme.animatedLeanColor
-import com.leantrack.ui.theme.glass
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlin.math.*
 
@@ -112,6 +114,9 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
     private var maxL by mutableFloatStateOf(0f)
     private var maxR by mutableFloatStateOf(0f)
     private var kmh by mutableStateOf<Int?>(null)
+    private var liveLongG by mutableFloatStateOf(0f)
+    private var prevSpeedMps = 0f
+    private var prevSpeedAtMs = 0L
     private var fix by mutableStateOf<LiveFix?>(null)
     private var lastBearing: Float? = null
     private var calibrating by mutableStateOf(false)
@@ -314,7 +319,10 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         calibrating = engine.calibrating
         calibrationSeconds = engine.calibrationSecondsRemaining
         calibrated = engine.calibrated
-        if (SystemClock.elapsedRealtime() - engine.speedAt > 3000) kmh = null
+        if (SystemClock.elapsedRealtime() - engine.speedAt > 3000) {
+            kmh = null
+            liveLongG = 0f
+        }
         if (degrees != null) {
             lean = degrees
             maxR = max(maxR, degrees)
@@ -338,11 +346,24 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         }
         CrewManager.updateLocalLocation(location.latitude, location.longitude, lastBearing, locKmh)
         if (!location.hasSpeed()) return
+        val now = SystemClock.elapsedRealtime()
+        val speedMps = if (location.speed < 0.8f) 0f else location.speed
+        if (prevSpeedAtMs > 0L) {
+            val dtS = (now - prevSpeedAtMs) / 1000f
+            if (dtS in 0.5f..5f) {
+                val rawG = ((speedMps - prevSpeedMps) / dtS / 9.81f).coerceIn(-1.5f, 1.5f)
+                liveLongG += (rawG - liveLongG) * 0.45f
+                if (abs(liveLongG) < 0.005f) liveLongG = 0f
+            } else {
+                liveLongG = 0f
+            }
+        }
+        prevSpeedMps = speedMps
+        prevSpeedAtMs = now
         engine.speed = location.speed
-        engine.speedAt = SystemClock.elapsedRealtime()
+        engine.speedAt = now
         kmh = if (location.speed < 0.8f) 0 else (location.speed * 3.6f).roundToInt()
         RideRecorder.onFix(applicationContext, location)
-        val now = SystemClock.elapsedRealtime()
         if (liveTrailEnabled) {
             val speedNow = location.speed * 3.6f
             if (speedNow >= 4f) lastMovingAt = now
@@ -377,11 +398,12 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         val crewState by CrewManager.state.collectAsState()
         val mapState = remember { LiveMapState() }
         var mapSize by remember { mutableStateOf(Size.Zero) }
+        var backdropOrigin by remember { mutableStateOf(Offset.Zero) }
         val backdrop: DrawScope.(Size) -> Unit = { sz -> drawLiveMap(ctx, sz, fix, kmh, trail, mapState, crewState.riders) }
 
         var entered by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { entered = true }
-        val enter by animateFloatAsState(if (entered) 1f else 0f, tween(650, easing = FastOutSlowInEasing), label = "enter")
+        val enter by animateFloatAsState(if (entered) 1f else 0f, tween(550, easing = FastOutSlowInEasing), label = "enter")
         val pulse by rememberInfiniteTransition(label = "rec").animateFloat(
             0.3f, 1f,
             infiniteRepeatable(tween(750, easing = FastOutSlowInEasing), RepeatMode.Reverse),
@@ -392,6 +414,18 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         val tickL by animateFloatAsState(maxL, tween(300, easing = FastOutSlowInEasing), label = "tickL")
         val tickR by animateFloatAsState(maxR, tween(300, easing = FastOutSlowInEasing), label = "tickR")
 
+        val rawLatG = if (calibrated && !calibrating) {
+            tan(Math.toRadians(lean.toDouble())).toFloat().coerceIn(-2f, 2f)
+        } else 0f
+        val shownLatG by animateFloatAsState(rawLatG, tween(160, easing = FastOutSlowInEasing), label = "latG")
+        val shownLongG by animateFloatAsState(liveLongG, tween(220, easing = FastOutSlowInEasing), label = "longG")
+        val shownTotalG = hypot(shownLatG.toDouble(), shownLongG.toDouble()).toFloat()
+        val longGColor = when {
+            shownLongG >= 0.05f -> LeanTrackColors.HeatGreen
+            shownLongG <= -0.05f -> LeanTrackColors.ApexOrangeRed
+            else -> LeanTrackColors.StatValue
+        }
+
         val crewLive = crewState.status == CrewConnectionStatus.CONNECTED || crewState.status == CrewConnectionStatus.RECONNECTING
         val crewDotColor = when (crewState.status) {
             CrewConnectionStatus.CONNECTED -> LeanTrackColors.HeatGreen
@@ -399,24 +433,36 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
             else -> LeanTrackColors.TelemetryCyan
         }
 
-        CompositionLocalProvider(LocalGlassTilt provides (lean / 45f).coerceIn(-1f, 1f)) {
-            Box(
-                Modifier.fillMaxSize().background(LeanTrackColors.ScreenBackground)
-                    .onSizeChanged { mapSize = Size(it.width.toFloat(), it.height.toFloat()) }
-            ) {
-                LiveMap(fix, kmh, trail, mapState, Modifier.fillMaxSize(), crewState.riders)
+        Box(
+            Modifier.fillMaxSize().background(LeanTrackColors.ScreenBackground)
+                .onGloballyPositioned { backdropOrigin = it.positionInRoot() }
+                .onSizeChanged { mapSize = Size(it.width.toFloat(), it.height.toFloat()) }
+        ) {
+            LiveMap(fix, kmh, trail, mapState, Modifier.fillMaxSize(), crewState.riders)
 
+            CompositionLocalProvider(
+                LocalGlassTilt provides (lean / 45f).coerceIn(-1f, 1f),
+                LocalGlassBackdropOrigin provides backdropOrigin
+            ) {
                 Column(
                     Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // ---- Top bar: Status + Crew pill on left, clean icon cluster on right ----
+                    // ---- Top bar: real-blur glass status + Crew pills left, centered icon buttons right ----
                     Row(
                         Modifier.fillMaxWidth().graphicsLayer { alpha = enter },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        GlassPanel(Modifier.height(42.dp).animateContentSize(), CircleShape, backdrop, mapSize, 1.8f) {
+                        GlassPanel(
+                            modifier = Modifier.height(42.dp).animateContentSize(),
+                            shape = CircleShape,
+                            backdrop = backdrop,
+                            backdropSize = mapSize,
+                            strength = 1.0f,
+                            blurRadius = 14.dp,
+                            contentAlignment = Alignment.Center
+                        ) {
                             Row(
                                 Modifier.fillMaxHeight().padding(horizontal = 13.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -441,17 +487,18 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                             }
                         }
 
-                        // Crew Up pill — always accessible from the top bar
-                        Box(
-                            Modifier
-                                .height(42.dp)
-                                .glass(CircleShape, 1.9f)
-                                .clip(CircleShape)
-                                .clickable { screen = Screen.Crew }
-                                .padding(horizontal = 13.dp),
-                            contentAlignment = Alignment.Center
+                        GlassPanel(
+                            modifier = Modifier.height(42.dp),
+                            shape = CircleShape,
+                            backdrop = backdrop,
+                            backdropSize = mapSize,
+                            strength = 1.0f,
+                            blurRadius = 14.dp,
+                            contentAlignment = Alignment.Center,
+                            onClick = { screen = Screen.Crew }
                         ) {
                             Row(
+                                Modifier.padding(horizontal = 13.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -468,24 +515,32 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                         Spacer(Modifier.weight(1f))
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            LeanSecondaryButton(
-                                onClick = { screen = Screen.History },
+                            GlassPanel(
                                 modifier = Modifier.size(42.dp),
-                                strength = 2.2f,
-                                contentPadding = PaddingValues(0.dp)
+                                shape = CircleShape,
+                                backdrop = backdrop,
+                                backdropSize = mapSize,
+                                strength = 1.0f,
+                                blurRadius = 14.dp,
+                                contentAlignment = Alignment.Center,
+                                onClick = { screen = Screen.History }
                             ) {
                                 Image(
                                     painter = painterResource(R.drawable.ic_history),
                                     contentDescription = "Rides",
-                                    modifier = Modifier.size(20.dp).offset(y = 1.dp),
+                                    modifier = Modifier.size(20.dp),
                                     colorFilter = ColorFilter.tint(LeanTrackColors.CrispWhite)
                                 )
                             }
-                            LeanSecondaryButton(
-                                onClick = { screen = Screen.Settings },
+                            GlassPanel(
                                 modifier = Modifier.size(42.dp),
-                                strength = 2.2f,
-                                contentPadding = PaddingValues(0.dp)
+                                shape = CircleShape,
+                                backdrop = backdrop,
+                                backdropSize = mapSize,
+                                strength = 1.0f,
+                                blurRadius = 14.dp,
+                                contentAlignment = Alignment.Center,
+                                onClick = { screen = Screen.Settings }
                             ) {
                                 Image(
                                     painter = painterResource(R.drawable.ic_settings),
@@ -497,7 +552,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                         }
                     }
 
-                    // ---- Secondary map controls row: fading compass + recenter (only when needed) ----
+                    // ---- Secondary map controls row: compass + recenter (only when needed) ----
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -510,19 +565,25 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                             FadingCompass(
                                 rotationDeg = mapState.rotationDeg,
                                 visible = mapState.isRotated,
-                                onResetNorth = { mapState.resetNorth() }
+                                onResetNorth = { mapState.resetNorth() },
+                                backdrop = backdrop,
+                                backdropSize = mapSize
                             )
                             if (!mapState.following) {
-                                LeanSecondaryButton(
-                                    onClick = { mapState.recenter() },
-                                    modifier = Modifier.size(44.dp),
-                                    strength = 2.2f,
-                                    contentPadding = PaddingValues(0.dp)
+                                GlassPanel(
+                                    modifier = Modifier.size(42.dp),
+                                    shape = CircleShape,
+                                    backdrop = backdrop,
+                                    backdropSize = mapSize,
+                                    strength = 1.0f,
+                                    blurRadius = 14.dp,
+                                    contentAlignment = Alignment.Center,
+                                    onClick = { mapState.recenter() }
                                 ) {
                                     Image(
                                         painter = painterResource(R.drawable.ic_fit),
                                         contentDescription = "Recenter",
-                                        modifier = Modifier.size(21.dp),
+                                        modifier = Modifier.size(20.dp),
                                         colorFilter = ColorFilter.tint(LeanTrackColors.CrispWhite)
                                     )
                                 }
@@ -532,11 +593,14 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
 
                     Spacer(Modifier.weight(1f))
 
-                    // ---- Unified Bottom Telemetry Deck (Speed + Lean + Controls in one clean card) ----
+                    // ---- Unified Bottom Telemetry Deck (Lean + Speed + Live G-G + Controls) ----
                     GlassPanel(
-                        Modifier.fillMaxWidth().blockTouches()
-                            .graphicsLayer { alpha = enter; translationY = (1f - enter) * 110.dp.toPx() },
-                        RoundedCornerShape(26.dp), backdrop, mapSize, 1.85f
+                        modifier = Modifier.fillMaxWidth().blockTouches().graphicsLayer { alpha = enter },
+                        shape = RoundedCornerShape(26.dp),
+                        backdrop = backdrop,
+                        backdropSize = mapSize,
+                        strength = 1.0f,
+                        blurRadius = 20.dp
                     ) {
                         Column(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -544,34 +608,32 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (showLeanHud) {
-                                // Lean gauge arc with center angle readout
-                                Box(Modifier.fillMaxWidth().aspectRatio(2.35f), contentAlignment = Alignment.BottomCenter) {
+                                Box(Modifier.fillMaxWidth().aspectRatio(2.65f), contentAlignment = Alignment.BottomCenter) {
                                     Canvas(Modifier.matchParentSize()) {
-                                        val w = 13.dp.toPx()
+                                        val w = 11.dp.toPx()
                                         val radius = min(size.width / 2f, size.height) - w
-                                        val c = Offset(size.width / 2f, size.height - w * 0.7f)
+                                        val c = Offset(size.width / 2f, size.height - w * 0.65f)
                                         val topLeft = c - Offset(radius, radius)
                                         val box = Size(radius * 2f, radius * 2f)
                                         val style = Stroke(w, cap = StrokeCap.Round)
-                                        drawArc(LeanTrackColors.GaugeTrack, 180f, 180f, false, topLeft, box, style = style)
-                                        drawArc(Color.White.copy(alpha = 0.20f), 180f, 180f, false, topLeft, box, style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round))
+                                        drawArc(Color.White.copy(alpha = 0.12f), 180f, 180f, false, topLeft, box, style = style)
                                         drawArc(leanColor, 270f, gaugeLean.coerceIn(-60f, 60f) * 1.5f, false, topLeft, box, style = style)
                                         for (mark in floatArrayOf(-tickL, tickR)) {
                                             val a = (270f + mark.coerceIn(-60f, 60f) * 1.5f) * PI.toFloat() / 180f
                                             val dir = Offset(cos(a), sin(a))
-                                            drawLine(LeanTrackColors.GaugeTicks, c + dir * (radius - w * 0.9f), c + dir * (radius + w * 0.9f), 3.5.dp.toPx(), cap = StrokeCap.Round)
+                                            drawLine(LeanTrackColors.GaugeTicks, c + dir * (radius - w * 0.85f), c + dir * (radius + w * 0.85f), 3.dp.toPx(), cap = StrokeCap.Round)
                                         }
                                     }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
                                             "${abs(lean).roundToInt()}°",
                                             color = LeanTrackColors.LeanReadout,
-                                            fontSize = 56.sp,
+                                            fontSize = 48.sp,
                                             fontWeight = FontWeight.Black
                                         )
                                         Text(
                                             when {
-                                                calibrating && calibrationSeconds > 0 -> "HOLD LEVEL • ${calibrationSeconds}s"
+                                                calibrating && calibrationSeconds > 0 -> "HOLD LEVEL · ${calibrationSeconds}s"
                                                 calibrating -> "CALIBRATING…"
                                                 !calibrated -> "TAP CALIBRATE"
                                                 abs(lean) < 2f -> "UPRIGHT"
@@ -579,19 +641,18 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                                 else -> "LEFT"
                                             },
                                             color = leanColor,
-                                            fontSize = 14.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.sp
                                         )
                                     }
                                 }
 
-                                // 3-column symmetric telemetry strip: MAX L | SPEED | MAX R
                                 Row(
                                     Modifier
                                         .fillMaxWidth()
-                                        .background(LeanTrackColors.ScreenBackground.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .background(LeanTrackColors.ScreenBackground.copy(alpha = 0.36f), RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 14.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     TelemetryCell(
@@ -601,7 +662,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                         align = Alignment.Start
                                     )
                                     if (showSpeedHud) {
-                                        Box(Modifier.width(1.dp).height(34.dp).background(Color.White.copy(alpha = 0.12f)))
+                                        Box(Modifier.width(1.dp).height(32.dp).background(Color.White.copy(alpha = 0.12f)))
                                         TelemetryCell(
                                             label = "SPEED",
                                             value = if (kmh == null) "--" else "$shownKmh",
@@ -610,7 +671,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                             modifier = Modifier.weight(1.25f),
                                             align = Alignment.CenterHorizontally
                                         )
-                                        Box(Modifier.width(1.dp).height(34.dp).background(Color.White.copy(alpha = 0.12f)))
+                                        Box(Modifier.width(1.dp).height(32.dp).background(Color.White.copy(alpha = 0.12f)))
                                     }
                                     TelemetryCell(
                                         label = "MAX RIGHT",
@@ -618,17 +679,6 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                         modifier = Modifier.weight(1f),
                                         align = Alignment.End
                                     )
-                                }
-
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    LeanSecondaryButton(
-                                        onClick = { maxL = 0f; maxR = 0f; engine.calibrate(); calibrating = true; calibrationSeconds = 5 },
-                                        modifier = Modifier.weight(1f).height(44.dp)
-                                    ) { Text("Calibrate", fontSize = 14.sp) }
-                                    LeanSecondaryButton(
-                                        onClick = { maxL = 0f; maxR = 0f },
-                                        modifier = Modifier.weight(1f).height(44.dp)
-                                    ) { Text("Reset max", fontSize = 14.sp) }
                                 }
                             } else if (showSpeedHud) {
                                 Row(
@@ -639,36 +689,117 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                     Text(
                                         if (kmh == null) "--" else shownKmh.toString(),
                                         color = LeanTrackColors.SpeedReadout,
-                                        fontSize = 60.sp,
+                                        fontSize = 56.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         "km/h",
                                         color = LeanTrackColors.UnitLabel,
-                                        fontSize = 16.sp,
-                                        modifier = Modifier.padding(bottom = 12.dp)
+                                        fontSize = 15.sp,
+                                        modifier = Modifier.padding(bottom = 11.dp)
                                     )
+                                }
+                            }
+
+                            if (showLeanHud || showSpeedHud) {
+                                LiveGgStrip(
+                                    lateralG = shownLatG,
+                                    longitudinalG = shownLongG,
+                                    totalG = shownTotalG,
+                                    latColor = if (abs(shownLatG) >= 0.15f) leanColor else LeanTrackColors.StatValue,
+                                    longColor = longGColor
+                                )
+                            }
+
+                            if (showLeanHud) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    LeanSecondaryButton(
+                                        onClick = { maxL = 0f; maxR = 0f; engine.calibrate(); calibrating = true; calibrationSeconds = 5 },
+                                        modifier = Modifier.weight(1f).height(42.dp)
+                                    ) { Text("Calibrate", fontSize = 14.sp) }
+                                    LeanSecondaryButton(
+                                        onClick = { maxL = 0f; maxR = 0f },
+                                        modifier = Modifier.weight(1f).height(42.dp)
+                                    ) { Text("Reset max", fontSize = 14.sp) }
                                 }
                             }
 
                             LeanPrimaryButton(
                                 onClick = { toggleRide() },
-                                modifier = Modifier.fillMaxWidth().height(52.dp)
+                                modifier = Modifier.fillMaxWidth().height(50.dp)
                             ) { Crossfade(recording, label = "ride") { r -> Text(if (r) "Stop ride" else "Start ride") } }
                         }
                     }
-
-                    Text(
-                        "LeanTrack v${BuildConfig.VERSION_NAME}",
-                        color = LeanTrackColors.UnitLabel.copy(alpha = 0.55f),
-                        fontSize = 10.sp,
-                        modifier = Modifier.padding(top = 5.dp)
-                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun LiveGgStrip(
+    lateralG: Float,
+    longitudinalG: Float,
+    totalG: Float,
+    latColor: Color,
+    longColor: Color
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(LeanTrackColors.ScreenBackground.copy(alpha = 0.36f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Canvas(Modifier.size(40.dp)) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val r = size.minDimension * 0.46f
+            drawCircle(Color.White.copy(alpha = 0.06f), r)
+            drawCircle(LeanTrackColors.MutedSteel.copy(alpha = 0.48f), r, style = Stroke(1.dp.toPx()))
+            drawCircle(LeanTrackColors.MutedSteel.copy(alpha = 0.26f), r * 0.55f, style = Stroke(1.dp.toPx()))
+            drawLine(LeanTrackColors.MutedSteel.copy(alpha = 0.38f), Offset(cx - r, cy), Offset(cx + r, cy), 1.dp.toPx())
+            drawLine(LeanTrackColors.MutedSteel.copy(alpha = 0.38f), Offset(cx, cy - r), Offset(cx, cy + r), 1.dp.toPx())
+            val dot = Offset(
+                cx + (longitudinalG / 1.5f).coerceIn(-1f, 1f) * r,
+                cy + (-lateralG / 1.5f).coerceIn(-1f, 1f) * r
+            )
+            drawCircle(LeanTrackColors.SignalAmber.copy(alpha = 0.26f), 6.5.dp.toPx(), dot)
+            drawCircle(LeanTrackColors.SignalAmber, 3.dp.toPx(), dot)
+        }
+        Box(Modifier.width(1.dp).height(30.dp).background(Color.White.copy(alpha = 0.12f)))
+        TelemetryCell(
+            label = "LAT G",
+            value = String.format(Locale.US, "%.2f", abs(lateralG)),
+            valueColor = latColor,
+            compact = true,
+            modifier = Modifier.weight(1f),
+            align = Alignment.Start
+        )
+        TelemetryCell(
+            label = "LONG G",
+            value = formatSignedG(longitudinalG),
+            valueColor = longColor,
+            compact = true,
+            modifier = Modifier.weight(1.05f),
+            align = Alignment.CenterHorizontally
+        )
+        TelemetryCell(
+            label = "TOTAL",
+            value = String.format(Locale.US, "%.2f", totalG),
+            unit = "G",
+            compact = true,
+            modifier = Modifier.weight(0.95f),
+            align = Alignment.End
+        )
+    }
+}
+
+private fun formatSignedG(g: Float): String {
+    val clean = if (abs(g) < 0.005f) 0f else g
+    return if (clean == 0f) "0.00" else String.format(Locale.US, "%+.2f", clean)
 }
 
 @Composable
@@ -678,20 +809,38 @@ private fun TelemetryCell(
     modifier: Modifier = Modifier,
     unit: String? = null,
     emphasize: Boolean = false,
+    compact: Boolean = false,
+    valueColor: Color = LeanTrackColors.StatValue,
     align: Alignment.Horizontal = Alignment.CenterHorizontally
 ) {
-    Column(modifier, horizontalAlignment = align) {
-        Text(label, color = LeanTrackColors.StatLabel, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+    val valueSize = when {
+        emphasize -> 26.sp
+        compact -> 17.sp
+        else -> 20.sp
+    }
+    Column(modifier, horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(
+            label,
+            color = LeanTrackColors.StatLabel,
+            fontSize = if (compact) 9.sp else 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.6.sp
+        )
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 value,
-                color = LeanTrackColors.StatValue,
-                fontSize = if (emphasize) 28.sp else 21.sp,
+                color = valueColor,
+                fontSize = valueSize,
                 fontWeight = if (emphasize) FontWeight.Black else FontWeight.Bold
             )
             if (unit != null) {
                 Spacer(Modifier.width(3.dp))
-                Text(unit, color = LeanTrackColors.UnitLabel, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
+                Text(
+                    unit,
+                    color = LeanTrackColors.UnitLabel,
+                    fontSize = if (compact) 10.sp else 11.sp,
+                    modifier = Modifier.padding(bottom = if (compact) 2.dp else 3.dp)
+                )
             }
         }
     }

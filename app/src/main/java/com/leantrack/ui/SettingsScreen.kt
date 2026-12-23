@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.leantrack.BuildConfig
 import com.leantrack.ui.theme.LeanTrackColors
 import com.leantrack.ui.theme.ambientGlow
 import com.leantrack.ui.theme.glass
@@ -80,7 +81,7 @@ fun SettingsScreen(
             Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text("LeanTrack v0.0.2-telemetry-draft · Draft", color = LeanTrackColors.CrispWhite, fontSize = 16.sp)
+            Text("LeanTrack v${BuildConfig.VERSION_NAME}", color = LeanTrackColors.CrispWhite, fontSize = 16.sp)
             Text("Live lean and GPS ride telemetry", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
             Text(
                 "GitHub repository ↗",
