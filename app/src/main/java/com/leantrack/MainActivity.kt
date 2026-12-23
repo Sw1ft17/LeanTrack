@@ -477,7 +477,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                 Image(
                                     painter = painterResource(R.drawable.ic_history),
                                     contentDescription = "Rides",
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(20.dp).offset(y = 1.dp),
                                     colorFilter = ColorFilter.tint(LeanTrackColors.CrispWhite)
                                 )
                             }

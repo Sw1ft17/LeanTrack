@@ -123,13 +123,13 @@ private fun PbTag() {
 private fun Stat(label: String, value: String, modifier: Modifier = Modifier, pb: Boolean = false) {
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = LeanTrackColors.StatLabel, fontSize = 12.sp)
+            Text(label, color = LeanTrackColors.StatLabel, fontSize = 11.sp)
             if (pb) {
                 Spacer(Modifier.width(6.dp))
                 PbTag()
             }
         }
-        Text(value, color = LeanTrackColors.StatValue, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = LeanTrackColors.StatValue, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -175,17 +175,18 @@ private fun Legend(mode: HeatMode, modifier: Modifier = Modifier) {
         LeanTrackColors.HeatGreen to "61–90",
         LeanTrackColors.SignalAmber to "91–120",
         LeanTrackColors.HeatOrange to "121–150",
-        LeanTrackColors.HeatRed to "151+ km/h"
+        LeanTrackColors.HeatRed to "151+"
     )
     Row(
-        modifier.glass(RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier.glass(RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         for ((c, label) in items) {
             Box(Modifier.width(10.dp).height(10.dp).background(c, RoundedCornerShape(5.dp)))
-            Text(label, color = LeanTrackColors.CrispWhite, fontSize = 11.sp)
+            Text(label, color = LeanTrackColors.CrispWhite, fontSize = 10.sp, maxLines = 1)
         }
+        if (mode == HeatMode.SPEED) Text("km/h", color = LeanTrackColors.UnitLabel, fontSize = 9.sp, maxLines = 1)
     }
 }
 
@@ -701,8 +702,8 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
             .background(LeanTrackColors.ScreenBackground)
             .ambientGlow()
             .safeDrawingPadding()
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Header(if (ride == null) "RIDE" else formatDate(ride.summary.id), onBack) {
             if (ride != null) {
@@ -742,12 +743,12 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
             if (ride.points.isNotEmpty()) {
                 val sample = ride.points[telemetryIndex.coerceIn(ride.points.indices)]
                 val gLabel = String.format(Locale.US, "%.2f", sample.longitudinalG)
-                Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("SPEED · LEAN · GPS G", color = LeanTrackColors.UnitLabel, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         Text(formatClock(sample.tMs), color = LeanTrackColors.CrispWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                    Canvas(Modifier.fillMaxWidth().height(42.dp)) {
+                    Canvas(Modifier.fillMaxWidth().height(34.dp)) {
                         if (ride.points.size > 1) {
                             val maxSpeed = (ride.points.maxOfOrNull { it.kmh } ?: 1f).coerceAtLeast(1f)
                             val step = size.width / (ride.points.size - 1)
@@ -833,7 +834,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                     Text(markerInfo(sel, ride.points), color = LeanTrackColors.CrispWhite, fontSize = 14.sp)
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(2.dp))
         }
     }
     if (confirmDelete) {
