@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.0.2-fix3
+- Ride recording now automatically stops after 3 minutes continuously below 4 km/h and trims the trailing stationary samples before saving.
+- Cache dashboard/settings preferences in Activity state; refresh them on resume instead of reading SharedPreferences on every gyro callback.
+- Align the Settings version label with this hotfix.
+
+
 Versions look like `0.0.1a1`: version 0.0.1, alpha, build 1.
 
 ## v0.0.2-fix2

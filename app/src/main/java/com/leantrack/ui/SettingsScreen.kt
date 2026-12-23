@@ -80,7 +80,7 @@ fun SettingsScreen(
             Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text("LeanTrack v0.0.2-fix1 · Draft", color = LeanTrackColors.CrispWhite, fontSize = 16.sp)
+            Text("LeanTrack v0.0.2-fix3 · Draft", color = LeanTrackColors.CrispWhite, fontSize = 16.sp)
             Text("Live lean and GPS ride telemetry", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
             Text(
                 "GitHub repository ↗",

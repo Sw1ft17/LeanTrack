@@ -48,6 +48,10 @@ object RideRecorder {
 
     private val points = ArrayList<RidePoint>()
     private var startElapsed = 0L
+    private var stoppedSinceMs: Long? = null
+    private var lastMovingPointIndex = -1
+    private const val STOP_SPEED_KMH = 4f
+    private const val AUTO_STOP_MS = 180_000L
     private var part: BufferedWriter? = null
 
     // Lean smoothing and the extremes seen inside the current one-second window.
@@ -68,6 +72,8 @@ object RideRecorder {
         winHi = 0f
         winLo = 0f
         startElapsed = SystemClock.elapsedRealtime()
+        stoppedSinceMs = null
+        lastMovingPointIndex = -1
         val id = System.currentTimeMillis()
         activeId = id
         part = try {
@@ -101,7 +107,7 @@ object RideRecorder {
         if (smooth < winLo) winLo = smooth
     }
 
-    fun onFix(loc: Location) {
+    fun onFix(ctx: Context, loc: Location) {
         if (!recording) return
         if (loc.hasAccuracy() && loc.accuracy > MAX_ACCURACY_M) return
         val t = loc.elapsedRealtimeNanos / 1_000_000L - startElapsed
@@ -115,6 +121,16 @@ object RideRecorder {
         }
         val p = RidePoint(t, loc.latitude, loc.longitude, kmh, takeLean())
         points.add(p)
+        if (kmh >= STOP_SPEED_KMH) {
+            stoppedSinceMs = null
+            lastMovingPointIndex = points.lastIndex
+        } else {
+            if (stoppedSinceMs == null) stoppedSinceMs = t
+            if (t - (stoppedSinceMs ?: t) >= AUTO_STOP_MS) {
+                stop(ctx)
+                return
+            }
+        }
         pointCount = points.size
         part?.let { w ->
             try {
@@ -151,6 +167,10 @@ object RideRecorder {
             ctx.stopService(Intent(ctx, RideService::class.java))
         } catch (e: Exception) {
             // Nothing to do.
+        }
+        // Remove the final stationary tail so the saved ride ends at the last moving sample.
+        if (lastMovingPointIndex >= 0 && lastMovingPointIndex < points.lastIndex) {
+            points.subList(lastMovingPointIndex + 1, points.size).clear()
         }
         val done = points.toList()
         points.clear()

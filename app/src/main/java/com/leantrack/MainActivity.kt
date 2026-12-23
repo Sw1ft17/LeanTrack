@@ -277,6 +277,11 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
 
     override fun onResume() {
         super.onResume()
+        showLeanHud = appPrefs.getBoolean("show_lean_hud", true)
+        showSpeedHud = appPrefs.getBoolean("show_speed_hud", true)
+        heatMapEnabled = appPrefs.getBoolean("heat_map", true)
+        liveTrailEnabled = appPrefs.getBoolean("live_trail", true)
+        glassUiEnabled = appPrefs.getBoolean("glass_ui", true)
         for (type in intArrayOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE)) {
             sensors.getDefaultSensor(type)?.let {
                 sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
@@ -309,11 +314,6 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         calibrating = engine.calibrating
         calibrationSeconds = engine.calibrationSecondsRemaining
         calibrated = engine.calibrated
-        showLeanHud = appPrefs.getBoolean("show_lean_hud", true)
-        showSpeedHud = appPrefs.getBoolean("show_speed_hud", true)
-        heatMapEnabled = appPrefs.getBoolean("heat_map", true)
-        liveTrailEnabled = appPrefs.getBoolean("live_trail", true)
-        glassUiEnabled = appPrefs.getBoolean("glass_ui", true)
         if (SystemClock.elapsedRealtime() - engine.speedAt > 3000) kmh = null
         if (degrees != null) {
             lean = degrees
@@ -341,7 +341,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         engine.speed = location.speed
         engine.speedAt = SystemClock.elapsedRealtime()
         kmh = if (location.speed < 0.8f) 0 else (location.speed * 3.6f).roundToInt()
-        RideRecorder.onFix(location)
+        RideRecorder.onFix(applicationContext, location)
         val now = SystemClock.elapsedRealtime()
         if (liveTrailEnabled) {
             val speedNow = location.speed * 3.6f
