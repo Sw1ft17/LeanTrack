@@ -31,11 +31,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.TextButton\nimport androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Slider
 import com.leantrack.ui.theme.LeanThresholds
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf\nimport androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -224,7 +226,8 @@ fun HistoryScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
         if (rides.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
-                    "No rides yet.\nHit Start ride on the dashboard.",
+                    "No rides yet.
+Hit Start ride on the dashboard.",
                     color = LeanTrackColors.UnitLabel,
                     textAlign = TextAlign.Center
                 )

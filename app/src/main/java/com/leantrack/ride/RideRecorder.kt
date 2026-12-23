@@ -49,7 +49,9 @@ object RideRecorder {
     private val points = ArrayList<RidePoint>()
     private var startElapsed = 0L
     private var stoppedSinceMs: Long? = null
-    private var lastMovingPointIndex = -1\n    private var previousSpeedMps = 0f\n    private var previousSpeedAtMs = 0L
+    private var lastMovingPointIndex = -1
+    private var previousSpeedMps = 0f
+    private var previousSpeedAtMs = 0L
     private const val STOP_SPEED_KMH = 4f
     private const val AUTO_STOP_MS = 180_000L
     private var part: BufferedWriter? = null
