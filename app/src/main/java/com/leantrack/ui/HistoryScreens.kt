@@ -31,11 +31,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextButton\nimport androidx.compose.material3.Slider
 import com.leantrack.ui.theme.LeanThresholds
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf\nimport androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -516,6 +516,7 @@ private fun RouteView(
     selected: Marker?,
     onSelect: (Marker?) -> Unit,
     heatMapEnabled: Boolean,
+    selectedTelemetryIndex: Int = -1,
     modifier: Modifier = Modifier
 ) {
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -561,7 +562,7 @@ private fun RouteView(
                     val relScreen = centroid - c
                     val relMap = rotateOffset(relScreen, -rotationDeg)
                     val panMap = rotateOffset(panChange, -rotationDeg)
-                    pan = relMap * (g - 1f) + pan * g - panMap
+                    pan = relMap * (g - 1f) + pan * g + panMap
                     zoom = z
 
                     val nextRot = normalizeHeadingDeg(rotationDeg + rotationChange)
@@ -617,6 +618,12 @@ private fun RouteView(
                 drawCircle(LeanTrackColors.CrispWhite, pin, last)
                 drawCircle(LeanTrackColors.ScreenBackground, pin / 2.2f, last)
             }
+        }
+        if (selectedTelemetryIndex in points.indices) {
+            val cursor = screenPos(proj.at(selectedTelemetryIndex))
+            drawCircle(LeanTrackColors.TelemetryCyan.copy(alpha = 0.22f), 18.dp.toPx(), cursor)
+            drawCircle(LeanTrackColors.CrispWhite, 8.dp.toPx(), cursor, style = Stroke(width = 2.dp.toPx()))
+            drawCircle(LeanTrackColors.TelemetryCyan, 5.dp.toPx(), cursor)
         }
         // Peak telemetry badges are drawn upright in screen space so they never turn upside down.
         if (points.size >= 2) {
@@ -682,6 +689,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
     val best = remember(rides) { PersonalBests.of(rides) }
     var heat by remember { mutableStateOf(HeatMode.LEAN) }
     var selected by remember(id) { mutableStateOf<Marker?>(null) }
+    var telemetryIndex by remember(id) { mutableIntStateOf(0) }
     var confirmDelete by remember(id) { mutableStateOf(false) }
     var menuOpen by remember(id) { mutableStateOf(false) }
 
@@ -729,6 +737,43 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                 HeatChip("LEAN", heat == HeatMode.LEAN) { heat = HeatMode.LEAN }
                 HeatChip("SPEED", heat == HeatMode.SPEED) { heat = HeatMode.SPEED }
             } else Text("Route heat map disabled in Settings", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+            if (ride.points.isNotEmpty()) {
+                val sample = ride.points[telemetryIndex.coerceIn(ride.points.indices)]
+                val gLabel = String.format(Locale.US, "%.2f", sample.longitudinalG)
+                Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("SPEED · LEAN · GPS G", color = LeanTrackColors.UnitLabel, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        Text(formatClock(sample.tMs), color = LeanTrackColors.CrispWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Canvas(Modifier.fillMaxWidth().height(42.dp)) {
+                        if (ride.points.size > 1) {
+                            val maxSpeed = (ride.points.maxOfOrNull { it.kmh } ?: 1f).coerceAtLeast(1f)
+                            val step = size.width / (ride.points.size - 1)
+                            for (i in 1 until ride.points.size) {
+                                val a = ride.points[i - 1]; val b = ride.points[i]
+                                val y1 = size.height * (1f - a.kmh / maxSpeed)
+                                val y2 = size.height * (1f - b.kmh / maxSpeed)
+                                drawLine(LeanTrackColors.TelemetryCyan, Offset((i - 1) * step, y1), Offset(i * step, y2), 2.dp.toPx())
+                                val leanY1 = size.height * (0.5f - a.lean.coerceIn(-60f, 60f) / 120f)
+                                val leanY2 = size.height * (0.5f - b.lean.coerceIn(-60f, 60f) / 120f)
+                                drawLine(LeanTrackColors.ApexOrangeRed, Offset((i - 1) * step, leanY1), Offset(i * step, leanY2), 1.5.dp.toPx())
+                                val gY1 = size.height * (0.5f - a.longitudinalG.coerceIn(-1.5f, 1.5f) / 3f)
+                                val gY2 = size.height * (0.5f - b.longitudinalG.coerceIn(-1.5f, 1.5f) / 3f)
+                                drawLine(LeanTrackColors.HeatGreen, Offset((i - 1) * step, gY1), Offset(i * step, gY2), 1.3.dp.toPx())
+                            }
+                            val cx = telemetryIndex * step
+                            drawLine(LeanTrackColors.CrispWhite, Offset(cx, 0f), Offset(cx, size.height), 1.5.dp.toPx())
+                        }
+                    }
+                    Slider(value = telemetryIndex.toFloat(), onValueChange = { telemetryIndex = it.roundToInt().coerceIn(ride.points.indices) }, valueRange = 0f..(ride.points.lastIndex.coerceAtLeast(1)).toFloat())
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${sample.kmh.roundToInt()} km/h", color = LeanTrackColors.TelemetryCyan, fontSize = 12.sp)
+                        Text("${sample.lean.roundToInt()}° lean", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp)
+                        Text("$gLabel G", color = LeanTrackColors.HeatGreen, fontSize = 12.sp)
+                    }
+                    if (sample.altitudeM != 0f) Text("Elevation ${sample.altitudeM.roundToInt()} m", color = LeanTrackColors.UnitLabel, fontSize = 11.sp)
+                }
+            }
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -744,6 +789,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                     selected = selected,
                     onSelect = { selected = it },
                     heatMapEnabled = heatMapEnabled,
+                    selectedTelemetryIndex = telemetryIndex,
                     modifier = Modifier.fillMaxSize()
                 )
                 Text(

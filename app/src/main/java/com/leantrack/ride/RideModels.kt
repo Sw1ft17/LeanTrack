@@ -8,7 +8,11 @@ data class RidePoint(
     val lon: Double,
     val kmh: Float,
     /** Signed degrees, right is positive. The biggest lean seen during this sample's one-second window. */
-    val lean: Float
+    val lean: Float,
+    /** Longitudinal acceleration estimated from GPS speed change, in G. */
+    val longitudinalG: Float = 0f,
+    /** GPS altitude in metres, when available. */
+    val altitudeM: Float = 0f
 )
 
 /** Everything the trip list needs, without loading the route. */

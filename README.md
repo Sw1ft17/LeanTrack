@@ -50,3 +50,7 @@ Map data © OpenStreetMap contributors. Map tiles © CARTO.
 LeanTrack is alpha software and not a safety device. Don't operate it while riding.
 
 > Draft UI polish: the dashboard uses compact dedicated top-bar icon controls, and Settings includes an About section with app version, repository link, and technology/map attribution. This remains a development draft, not the official 0.0.2 release.
+
+
+## Telemetry draft update
+Ride History includes a speed/lean/G timeline scrubber linked to the route cursor. Longitudinal G is estimated from GPS speed changes and is not a calibrated raw accelerometer reading. Ride files written before this update remain compatible; their added telemetry fields default to zero.

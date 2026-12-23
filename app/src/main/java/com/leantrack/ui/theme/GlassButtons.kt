@@ -49,7 +49,7 @@ private fun PillButton(
         ProvideTextStyle(MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)) {
             Row(
                 modifier
-                    .graphicsLayer { scaleX = pressScale; scaleY = pressScale; shadowElevation = 10.dp.toPx(); shape = CircleShape; clip = false }
+                    .graphicsLayer { shadowElevation = 10.dp.toPx(); shape = CircleShape; clip = false }
                     .defaultMinSize(minHeight = 44.dp)
                     .clip(CircleShape)
                     .then(surface)

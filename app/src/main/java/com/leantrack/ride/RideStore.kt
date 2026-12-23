@@ -29,7 +29,7 @@ object RideStore {
     private fun num(v: Float): String = String.format(Locale.US, "%.1f", v)
 
     fun pointLine(p: RidePoint): String =
-        "${p.tMs},${num(p.lat)},${num(p.lon)},${num(p.kmh)},${num(p.lean)}"
+        "${p.tMs},${num(p.lat)},${num(p.lon)},${num(p.kmh)},${num(p.lean)},${num(p.longitudinalG)},${num(p.altitudeM)}"
 
     private fun summaryLine(s: RideSummary): String =
         "${s.id},${s.durationMs},${num(s.distanceM)},${num(s.topKmh)},${num(s.avgKmh)}," +
@@ -53,7 +53,7 @@ object RideStore {
         val s = line.split(',')
         if (s.size < 5) return null
         return try {
-            RidePoint(s[0].toLong(), s[1].toDouble(), s[2].toDouble(), s[3].toFloat(), s[4].toFloat())
+            RidePoint(s[0].toLong(), s[1].toDouble(), s[2].toDouble(), s[3].toFloat(), s[4].toFloat(), s.getOrNull(5)?.toFloatOrNull() ?: 0f, s.getOrNull(6)?.toFloatOrNull() ?: 0f)
         } catch (e: NumberFormatException) {
             null
         }

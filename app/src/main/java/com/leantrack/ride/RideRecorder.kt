@@ -49,7 +49,7 @@ object RideRecorder {
     private val points = ArrayList<RidePoint>()
     private var startElapsed = 0L
     private var stoppedSinceMs: Long? = null
-    private var lastMovingPointIndex = -1
+    private var lastMovingPointIndex = -1\n    private var previousSpeedMps = 0f\n    private var previousSpeedAtMs = 0L
     private const val STOP_SPEED_KMH = 4f
     private const val AUTO_STOP_MS = 180_000L
     private var part: BufferedWriter? = null
@@ -119,7 +119,12 @@ object RideRecorder {
             val dtS = (t - last.tMs) / 1000f
             if (dtS < 3f && abs(kmh - last.kmh) > MAX_JUMP_KMH_PER_S * dtS) return
         }
-        val p = RidePoint(t, loc.latitude, loc.longitude, kmh, takeLean())
+        val speedMps = kmh / 3.6f
+        val dtAccel = if (previousSpeedAtMs > 0L) (t - previousSpeedAtMs) / 1000f else 0f
+        val longitudinalG = if (dtAccel in 0.5f..5f) ((speedMps - previousSpeedMps) / dtAccel / 9.81f).coerceIn(-1.5f, 1.5f) else 0f
+        previousSpeedMps = speedMps
+        previousSpeedAtMs = t
+        val p = RidePoint(t, loc.latitude, loc.longitude, kmh, takeLean(), longitudinalG, if (loc.hasAltitude()) loc.altitude.toFloat() else 0f)
         points.add(p)
         if (kmh >= STOP_SPEED_KMH) {
             stoppedSinceMs = null
