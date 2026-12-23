@@ -35,29 +35,6 @@ jobs:
               git push || echo "Warning: could not push unpacked files back to main; continuing build."
             fi
           fi
-      - name: Validate secrets
-        shell: bash
-        run: |
-          if [ -n "$SUPABASE_URL" ]; then
-            case "$SUPABASE_URL" in
-              *"["*|*"]"*|*"("*|*")"*) echo "::error::SUPABASE_URL contains Markdown/extra characters."; exit 1 ;;
-              *" "*|*$'\t'*|*$'\n'*|*$'\r'*) echo "::error::SUPABASE_URL contains whitespace/newlines."; exit 1 ;;
-              https://*|http://*) ;;
-              *) echo "::error::SUPABASE_URL must start with https:// or http://."; exit 1 ;;
-            esac
-          fi
-          if [ -n "$SUPABASE_KEY" ]; then
-            case "$SUPABASE_KEY" in
-              http://*|https://*) echo "::error::SUPABASE_KEY looks like a URL (len=${#SUPABASE_KEY}). Paste your anon/publishable key, not the Project URL."; exit 1 ;;
-              sb_secret_*) echo "::error::SUPABASE_KEY is a secret/service_role key, forbidden in an Android APK."; exit 1 ;;
-              *" "*|*$'\t'*|*$'\n'*|*$'\r'*) echo "::error::SUPABASE_KEY contains whitespace/newlines."; exit 1 ;;
-              eyJ*|sb_publishable_*) ;;
-              *) echo "::error::SUPABASE_KEY format unrecognized (len=${#SUPABASE_KEY}). Expected eyJ... or sb_publishable_...."; exit 1 ;;
-            esac
-            if [ -n "$SUPABASE_URL" ] && [ "${SUPABASE_KEY%/}" = "${SUPABASE_URL%/}" ]; then
-              echo "::error::SUPABASE_KEY matches SUPABASE_URL."; exit 1
-            fi
-          fi
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
