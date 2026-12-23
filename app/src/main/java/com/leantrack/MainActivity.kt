@@ -41,6 +41,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -319,10 +320,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         calibrating = engine.calibrating
         calibrationSeconds = engine.calibrationSecondsRemaining
         calibrated = engine.calibrated
-        if (SystemClock.elapsedRealtime() - engine.speedAt > 3000) {
-            kmh = null
-            liveLongG = 0f
-        }
+        if (SystemClock.elapsedRealtime() - engine.speedAt > 3000) { kmh = null; liveLongG = 0f }
         if (degrees != null) {
             lean = degrees
             maxR = max(maxR, degrees)
@@ -413,7 +411,6 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         val gaugeLean by animateFloatAsState(lean, spring(dampingRatio = 1f, stiffness = 1200f), label = "gaugeLean")
         val tickL by animateFloatAsState(maxL, tween(300, easing = FastOutSlowInEasing), label = "tickL")
         val tickR by animateFloatAsState(maxR, tween(300, easing = FastOutSlowInEasing), label = "tickR")
-
         val rawLatG = if (calibrated && !calibrating) {
             tan(Math.toRadians(lean.toDouble())).toFloat().coerceIn(-2f, 2f)
         } else 0f
@@ -595,7 +592,8 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
 
                     // ---- Unified Bottom Telemetry Deck (Lean + Speed + Live G-G + Controls) ----
                     GlassPanel(
-                        modifier = Modifier.fillMaxWidth().blockTouches().graphicsLayer { alpha = enter },
+                        modifier = Modifier.fillMaxWidth().blockTouches()
+                            .graphicsLayer { alpha = enter; translationY = (1f - enter) * 110.dp.toPx() },
                         shape = RoundedCornerShape(26.dp),
                         backdrop = backdrop,
                         backdropSize = mapSize,
@@ -749,7 +747,7 @@ private fun LiveGgStrip(
         Modifier
             .fillMaxWidth()
             .background(LeanTrackColors.ScreenBackground.copy(alpha = 0.36f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

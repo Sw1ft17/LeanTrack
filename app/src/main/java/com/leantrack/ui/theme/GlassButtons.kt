@@ -46,7 +46,7 @@ private fun PillButton(
             Row(
                 modifier
                     .graphicsLayer { shadowElevation = 10.dp.toPx(); shape = CircleShape; clip = false }
-                    .defaultMinSize(minHeight = 40.dp)
+                    .defaultMinSize(minHeight = 44.dp)
                     .clip(CircleShape)
                     .then(surface)
                     .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)

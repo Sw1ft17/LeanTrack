@@ -115,11 +115,11 @@ private fun PbTag() {
     Text(
         "PB",
         color = LeanTrackColors.CarbonBlack,
-        fontSize = 9.sp,
+        fontSize = 11.sp,
         fontWeight = FontWeight.Black,
         modifier = Modifier
-            .background(LeanTrackColors.ApexOrangeRed, RoundedCornerShape(5.dp))
-            .padding(horizontal = 5.dp, vertical = 1.dp)
+            .background(LeanTrackColors.ApexOrangeRed, RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
 
@@ -127,7 +127,13 @@ private fun PbTag() {
 private fun Stat(label: String, value: String, modifier: Modifier = Modifier, pb: Boolean = false) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = LeanTrackColors.StatLabel, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp)
+            Text(
+                label,
+                color = LeanTrackColors.StatLabel,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.4.sp
+            )
             if (pb) {
                 Spacer(Modifier.width(5.dp))
                 PbTag()
@@ -662,7 +668,7 @@ private fun RouteView(
             fontSize = 11.sp,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 48.dp, end = 8.dp)
+                .padding(top = 46.dp, end = 8.dp)
         )
     }
     }
@@ -736,7 +742,6 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
             val s = ride.summary
             val showPb = rides.size >= 2
             val markers = remember(ride) { peakMarkers(ride.points) }
-
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -756,18 +761,16 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                     Stat("AVG", "${s.avgKmh.roundToInt()} km/h", Modifier.weight(0.95f))
                 }
             }
-
             if (ride.points.isNotEmpty()) {
                 val sample = ride.points[telemetryIndex.coerceIn(ride.points.indices)]
                 val gLabel = String.format(Locale.US, "%.2f", sample.longitudinalG)
                 val latG = kotlin.math.tan(Math.toRadians(sample.lean.toDouble())).toFloat().coerceIn(-2f, 2f)
-
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .glass(RoundedCornerShape(18.dp), 0.9f)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Row(
@@ -781,7 +784,6 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                         }
                         Text(formatClock(sample.tMs), color = LeanTrackColors.CrispWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -831,16 +833,13 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                                 Text("$gLabel G", color = LeanTrackColors.HeatGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
-
                         Box(Modifier.width(1.dp).height(104.dp).background(Color.White.copy(alpha = 0.10f)))
-
                         GgFrictionPlotCompact(
                             lateralG = latG,
                             longitudinalG = sample.longitudinalG,
                             modifier = Modifier.width(102.dp)
                         )
                     }
-
                     if (sample.altitudeM != 0f) {
                         Text(
                             "Elevation ${sample.altitudeM.roundToInt()} m",
@@ -850,7 +849,6 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                     }
                 }
             }
-
             if (heatMapEnabled) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     HeatChip("LEAN", heat == HeatMode.LEAN) { heat = HeatMode.LEAN }
@@ -859,7 +857,6 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
             } else {
                 Text("Route heat map disabled in Settings", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
             }
-
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -890,7 +887,6 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
-
             val sel = selected
             if (sel == null) {
                 Row(
@@ -900,12 +896,12 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         PeakLegendBadge(Peak.SPEED)
-                        Text("Top speed", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+                        Text("Top speed", color = LeanTrackColors.UnitLabel, fontSize = 11.sp)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         PeakLegendBadge(Peak.LEFT)
                         PeakLegendBadge(Peak.RIGHT)
-                        Text("Lean L/R", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+                        Text("Lean L/R", color = LeanTrackColors.UnitLabel, fontSize = 11.sp)
                     }
                     Spacer(Modifier.weight(1f))
                     Text("Tap for details", color = LeanTrackColors.MutedSteel, fontSize = 11.sp)
@@ -939,6 +935,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
         )
     }
 }
+
 
 @Composable
 private fun MiniLegendDot(color: Color, label: String) {

@@ -1,4 +1,4 @@
--- LeanTrack 0.0.2 Draft — Crew Up Supabase Realtime Setup
+-- LeanTrack 0.0.2 — Crew Up Supabase Realtime Setup
 --
 -- Crew Up uses Supabase Realtime Broadcast & Presence with optional Anonymous Auth.
 -- No persistent ride-sharing tables are required for the live room feature.

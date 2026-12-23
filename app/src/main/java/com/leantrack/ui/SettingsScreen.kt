@@ -63,7 +63,7 @@ fun SettingsScreen(
         SettingRow("Heat map", "Color recorded routes by lean or speed", heatMap, onHeatMap)
         SettingRow("Recent live trail", "Show a short trail behind you; clears after 3 minutes stopped", liveTrail, onLiveTrail)
         Text("APPEARANCE", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp)
-        SettingRow("Glass UI", "Use LeanTrack's frosted glass panels and buttons", glassUi, onGlassUi)
+        SettingRow("Advanced Textures", "Enable GPU backdrop blur and translucent glass surfaces (Android 12+ blur)", glassUi, onGlassUi)
         Text("DIAGNOSTICS", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp)
         Row(
             Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).clickable(onClick = onOpenLogs)
@@ -82,7 +82,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Text("LeanTrack v${BuildConfig.VERSION_NAME}", color = LeanTrackColors.CrispWhite, fontSize = 16.sp)
-            Text("Live lean and GPS ride telemetry", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+            Text("Live lean, speed & G-G motorcycle telemetry", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
             Text(
                 "GitHub repository ↗",
                 Modifier.clickable {
@@ -90,7 +90,7 @@ fun SettingsScreen(
                 },
                 color = LeanTrackColors.CrispWhite, fontSize = 14.sp
             )
-            Text("Built with Kotlin, Jetpack Compose, Android GPS/sensor APIs, and CARTO / OpenStreetMap map tiles.", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+            Text("Built with Kotlin, Jetpack Compose, Supabase Realtime, Android GPS/sensor APIs, and CARTO / OpenStreetMap map tiles.", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
         }
         Spacer(Modifier.height(8.dp))
         Text("LeanTrack preferences are saved on this device.", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)

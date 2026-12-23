@@ -118,13 +118,11 @@ fun GlassPanel(
     val blurPx = with(density) { blurRadius.toPx() }
     val bleedPx = (blurPx * 1.5f).roundToInt().coerceAtLeast(1)
     var panelOffset by remember { mutableStateOf(Offset.Zero) }
-
     val canRealBlur = enabled &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         backdrop != null &&
         backdropSize.width > 0f &&
         backdropSize.height > 0f
-
     val tintAlpha = (0.40f * strength.coerceIn(0.60f, 1.35f)).coerceIn(0.28f, 0.60f)
 
     Box(
@@ -157,7 +155,9 @@ fun GlassPanel(
                             val placeable = measurable.measure(
                                 Constraints.fixed(w + bleedPx * 2, h + bleedPx * 2)
                             )
-                            layout(w, h) { placeable.place(-bleedPx, -bleedPx) }
+                            layout(w, h) {
+                                placeable.place(-bleedPx, -bleedPx)
+                            }
                         }
                     }
                     .blur(blurRadius, BlurredEdgeTreatment.Rectangle)
@@ -191,7 +191,6 @@ fun GlassPanel(
                     .border(1.dp, LeanTrackColors.MutedSteel.copy(alpha = 0.35f), shape)
             )
         }
-
         content()
     }
 }

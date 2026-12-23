@@ -203,7 +203,7 @@ internal object TileCache {
     private fun download(t: Tile, file: File) {
         file.parentFile?.mkdirs()
         val c = URL(tileUrl(t)).openConnection() as HttpURLConnection
-        c.setRequestProperty("User-Agent", "LeanTrack/0.0.1 (com.leantrack; Android; personal ride logger)")
+        c.setRequestProperty("User-Agent", "LeanTrack/0.0.2 (com.leantrack; Android; personal ride logger)")
         c.connectTimeout = 8000
         c.readTimeout = 8000
         try {
