@@ -775,6 +775,10 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                         Text("$gLabel G", color = LeanTrackColors.HeatGreen, fontSize = 12.sp)
                     }
                     if (sample.altitudeM != 0f) Text("Elevation ${sample.altitudeM.roundToInt()} m", color = LeanTrackColors.UnitLabel, fontSize = 11.sp)
+                    GgFrictionPlot(
+                        lateralG = kotlin.math.tan(Math.toRadians(sample.lean.toDouble())).toFloat().coerceIn(-2f, 2f),
+                        longitudinalG = sample.longitudinalG
+                    )
                 }
             }
             Box(
@@ -852,5 +856,37 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = LeanTrackColors.CrispWhite) } }
         )
+    }
+}
+
+
+/** Compact G-G plot: lateral load estimated from lean angle, longitudinal from recorded GPS speed change. */
+@Composable
+private fun GgFrictionPlot(lateralG: Float, longitudinalG: Float) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("G-G LOAD", color = LeanTrackColors.UnitLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text("Cornering ${String.format(Locale.US, "%.2f", lateralG)} G  ·  Accel ${String.format(Locale.US, "%.2f", longitudinalG)} G",
+                color = LeanTrackColors.CrispWhite, fontSize = 10.sp)
+        }
+        Canvas(Modifier.fillMaxWidth().height(104.dp)) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val radius = min(size.width * 0.42f, size.height * 0.43f)
+            drawCircle(Color.White.copy(alpha = 0.08f), radius)
+            drawCircle(LeanTrackColors.MutedSteel.copy(alpha = 0.55f), radius, style = Stroke(1.dp.toPx()))
+            drawCircle(LeanTrackColors.MutedSteel.copy(alpha = 0.32f), radius * 0.66f, style = Stroke(1.dp.toPx()))
+            drawLine(LeanTrackColors.MutedSteel.copy(alpha = 0.55f), Offset(cx - radius, cy), Offset(cx + radius, cy), 1.dp.toPx())
+            drawLine(LeanTrackColors.MutedSteel.copy(alpha = 0.55f), Offset(cx, cy - radius), Offset(cx, cy + radius), 1.dp.toPx())
+            val x = (longitudinalG / 1.5f).coerceIn(-1f, 1f) * radius
+            val y = (-lateralG / 1.5f).coerceIn(-1f, 1f) * radius
+            drawCircle(LeanTrackColors.SignalAmber.copy(alpha = 0.22f), 10.dp.toPx(), Offset(cx + x, cy + y))
+            drawCircle(LeanTrackColors.SignalAmber, 5.dp.toPx(), Offset(cx + x, cy + y))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("BRAKING  ←  LONGITUDINAL G  →  ACCEL", color = LeanTrackColors.MutedSteel, fontSize = 9.sp)
+            Text("LEAN = LATERAL", color = LeanTrackColors.MutedSteel, fontSize = 9.sp)
+        }
     }
 }

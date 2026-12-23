@@ -26,13 +26,21 @@ val LocalGlassEnabled = compositionLocalOf { true }
 @Composable
 fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp), strength: Float = 1f): Modifier {
     val enabled = LocalGlassEnabled.current
-    return if (enabled) this.graphicsLayer { shadowElevation = 12.dp.toPx(); clip = false }
+    return if (enabled) this
+        .graphicsLayer { shadowElevation = 16.dp.toPx(); clip = false }
         .clip(shape)
         .background(Brush.verticalGradient(listOf(
-            Color(0xD92A303A).copy(alpha = (0.88f * strength.coerceIn(0.65f, 1.25f)).coerceAtMost(1f)),
-            LeanTrackColors.ObsidianSurface.copy(alpha = 0.94f)
+            Color(0xEAF4FAFF).copy(alpha = 0.12f * strength.coerceIn(0.65f, 1.25f)),
+            Color(0xD936414F).copy(alpha = 0.72f),
+            Color(0xC8171B22).copy(alpha = 0.90f)
         )))
-        .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
+        .drawBehind {
+            // Quiet top-edge reflection and a lower inner shade create a layered glass lens.
+            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent, Color.Black.copy(alpha = 0.12f))))
+            drawLine(Color.White.copy(alpha = 0.28f), Offset(12.dp.toPx(), 1.dp.toPx()),
+                Offset(size.width - 12.dp.toPx(), 1.dp.toPx()), 1.dp.toPx())
+        }
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.08f))), shape)
     else this.clip(shape).background(LeanTrackColors.GaugeTrack).border(1.dp, LeanTrackColors.MutedSteel.copy(alpha = 0.35f), shape)
 }
 
@@ -56,10 +64,21 @@ fun GlassPanel(
 ) {
     val enabled = LocalGlassEnabled.current
     Box(
-        modifier.graphicsLayer { shadowElevation = if (enabled) 18.dp.toPx() else 0f; clip = false }
+        modifier.graphicsLayer { shadowElevation = if (enabled) 20.dp.toPx() else 0f; clip = false }
             .clip(shape)
-            .background(if (enabled) Brush.verticalGradient(listOf(Color(0xE02C333D), Color(0xC8171B22), Color(0xD9171B22))) else Brush.verticalGradient(listOf(LeanTrackColors.GaugeTrack, LeanTrackColors.ScreenBackground)))
-            .border(1.dp, if (enabled) Color.White.copy(alpha = 0.24f) else LeanTrackColors.MutedSteel.copy(alpha = 0.35f), shape),
+            .background(if (enabled) Brush.verticalGradient(listOf(
+                Color(0xEAF4FAFF).copy(alpha = 0.13f),
+                Color(0xD936414F).copy(alpha = 0.78f),
+                Color(0xD9171B22).copy(alpha = 0.92f)
+            )) else Brush.verticalGradient(listOf(LeanTrackColors.GaugeTrack, LeanTrackColors.ScreenBackground)))
+            .drawBehind {
+                if (enabled) {
+                    drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.09f), Color.Transparent, Color.Black.copy(alpha = 0.12f))))
+                    drawLine(Color.White.copy(alpha = 0.30f), Offset(14.dp.toPx(), 1.dp.toPx()),
+                        Offset(size.width - 14.dp.toPx(), 1.dp.toPx()), 1.dp.toPx())
+                }
+            }
+            .border(1.dp, if (enabled) Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.09f))) else Brush.verticalGradient(listOf(LeanTrackColors.MutedSteel.copy(alpha = 0.35f), LeanTrackColors.MutedSteel.copy(alpha = 0.2f))), shape),
         content = content
     )
 }
