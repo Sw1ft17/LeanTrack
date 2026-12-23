@@ -1,5 +1,6 @@
 package com.leantrack.ui
 
+import android.os.SystemClock
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.os.Handler
@@ -155,6 +156,22 @@ internal object TileCache {
     /** A tile that is already in memory, without starting a download. */
     fun peek(z: Int, x: Int, y: Int): ImageBitmap? = memory.get("$z/$x/$y")
 
+    private val arrivals = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private var nudgePending = false
+
+    /** 0 to 1: how far a tile that has just arrived has faded in. */
+    fun fade(key: String): Float {
+        val t = arrivals[key] ?: return 1f
+        return ((SystemClock.elapsedRealtime() - t) / 200f).coerceIn(0f, 1f)
+    }
+
+    /** Asks for one more frame, so a fade that is in progress keeps animating. */
+    fun nudge() {
+        if (nudgePending) return
+        nudgePending = true
+        main.postDelayed({ nudgePending = false; version.intValue++ }, 16)
+    }
+
     fun get(ctx: Context, t: Tile): ImageBitmap? {
         val key = "${t.z}/${t.x}/${t.y}"
         memory.get(key)?.let { return it }
@@ -170,6 +187,7 @@ internal object TileCache {
                     file.delete()
                 } else {
                     memory.put(key, bmp.asImageBitmap())
+                    arrivals[key] = SystemClock.elapsedRealtime()
                     main.post { version.intValue++ }
                 }
             } catch (e: Exception) {
@@ -220,11 +238,12 @@ internal fun DrawScope.drawTiles(ctx: Context, tiles: List<Tile>) {
         val dst = IntOffset(t.at.x.roundToInt(), t.at.y.roundToInt())
         val s = ceil(t.size).toInt() + 1
         val img = TileCache.get(ctx, t)
-        if (img != null) {
+        val fade = if (img != null) TileCache.fade("${t.z}/${t.x}/${t.y}") else 0f
+        if (img != null && fade >= 1f) {
             drawImage(img, dstOffset = dst, dstSize = IntSize(s, s), colorFilter = filter)
             continue
         }
-        // Not here yet: stretch a lower-zoom tile we already have, so there are no blank blocks.
+        // Not here yet, or still fading in: stretch a lower-zoom tile we already have, so there are no blank blocks.
         for (up in 1..3) {
             if (t.z - up < 0) break
             val parent = TileCache.peek(t.z - up, t.x shr up, t.y shr up) ?: continue
@@ -235,6 +254,10 @@ internal fun DrawScope.drawTiles(ctx: Context, tiles: List<Tile>) {
             val sy = (t.y - ((t.y shr up) shl up)) * sh
             drawImage(parent, srcOffset = IntOffset(sx, sy), srcSize = IntSize(sw, sh), dstOffset = dst, dstSize = IntSize(s, s), colorFilter = filter)
             break
+        }
+        if (img != null) {
+            drawImage(img, dstOffset = dst, dstSize = IntSize(s, s), alpha = fade, colorFilter = filter)
+            TileCache.nudge()
         }
     }
 }

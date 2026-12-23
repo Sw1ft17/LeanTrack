@@ -1,5 +1,10 @@
 package com.leantrack
 
+import com.leantrack.ui.GpsDot
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
 import android.Manifest
 import android.content.pm.PackageManager
 import android.hardware.Sensor
@@ -146,10 +151,20 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
         if (savedInstanceState == null) askLocation.launch(permissionsToAsk())
         setContent {
             MaterialTheme(colorScheme = LeanTrackColorScheme) {
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        GpsStatus.refresh()
+                        delay(1000)
+                    }
+                }
                 Surface(color = LeanTrackColors.ScreenBackground, contentColor = LeanTrackColors.CrispWhite) {
                     AnimatedContent(
                         targetState = screen,
-                        transitionSpec = { (fadeIn(tween(260)) + scaleIn(tween(260), initialScale = 0.97f)) togetherWith fadeOut(tween(160)) },
+                        transitionSpec = {
+                            val dir = if (screenDepth(targetState) >= screenDepth(initialState)) 1 else -1
+                            (fadeIn(tween(280, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { dir * it / 10 }) togetherWith
+                                (fadeOut(tween(160)) + slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { -dir * it / 10 })
+                        },
                         label = "screen"
                     ) { s ->
                         CompositionLocalProvider(LocalGlassEnabled provides glassUiEnabled) {
@@ -313,6 +328,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     override fun onLocationChanged(location: Location) {
+        GpsStatus.onFix(location)
         if (location.hasBearing() && location.speed > 1.5f) lastBearing = location.bearing
         fix = LiveFix(location.latitude, location.longitude, lastBearing)
         val locKmh = if (location.hasSpeed()) {
@@ -372,6 +388,9 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
             label = "recDot"
         )
         val shownKmh by animateIntAsState(kmh ?: 0, tween(350, easing = FastOutSlowInEasing), label = "speed")
+        val gaugeLean by animateFloatAsState(lean, spring(dampingRatio = 1f, stiffness = 1200f), label = "gaugeLean")
+        val tickL by animateFloatAsState(maxL, tween(300, easing = FastOutSlowInEasing), label = "tickL")
+        val tickR by animateFloatAsState(maxR, tween(300, easing = FastOutSlowInEasing), label = "tickR")
 
         val crewLive = crewState.status == CrewConnectionStatus.CONNECTED || crewState.status == CrewConnectionStatus.RECONNECTING
         val crewDotColor = when (crewState.status) {
@@ -397,26 +416,24 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        GlassPanel(Modifier.height(42.dp), CircleShape, backdrop, mapSize, 1.8f) {
+                        GlassPanel(Modifier.height(42.dp).animateContentSize(), CircleShape, backdrop, mapSize, 1.8f) {
                             Row(
                                 Modifier.fillMaxHeight().padding(horizontal = 13.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Box(
-                                    Modifier.size(7.dp).background(
-                                        when {
-                                            recording -> LeanTrackColors.ApexOrangeRed.copy(alpha = pulse)
-                                            kmh != null -> LeanTrackColors.HeatGreen
-                                            else -> LeanTrackColors.SignalAmber
-                                        },
-                                        CircleShape
-                                    )
-                                )
+                                if (recording) {
+                                    Box(Modifier.size(7.dp).background(LeanTrackColors.ApexOrangeRed.copy(alpha = pulse), CircleShape))
+                                } else {
+                                    GpsDot()
+                                }
                                 Text(
                                     if (recording) "REC ${formatClock(RideRecorder.elapsedMs(now))}"
-                                    else if (kmh == null) "GPS"
-                                    else "GPS",
+                                    else when (GpsStatus.level) {
+                                        GpsLevel.LOCKED -> "GPS ${GpsStatus.accuracyText()}".trim()
+                                        GpsLevel.WEAK -> "GPS weak ${GpsStatus.accuracyText()}".trim()
+                                        GpsLevel.SEARCHING -> "GPS searching"
+                                    },
                                     color = if (recording) LeanTrackColors.ApexOrangeRed else LeanTrackColors.CrispWhite,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
@@ -538,8 +555,8 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                         val style = Stroke(w, cap = StrokeCap.Round)
                                         drawArc(LeanTrackColors.GaugeTrack, 180f, 180f, false, topLeft, box, style = style)
                                         drawArc(Color.White.copy(alpha = 0.20f), 180f, 180f, false, topLeft, box, style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round))
-                                        drawArc(leanColor, 270f, lean.coerceIn(-60f, 60f) * 1.5f, false, topLeft, box, style = style)
-                                        for (mark in floatArrayOf(-maxL, maxR)) {
+                                        drawArc(leanColor, 270f, gaugeLean.coerceIn(-60f, 60f) * 1.5f, false, topLeft, box, style = style)
+                                        for (mark in floatArrayOf(-tickL, tickR)) {
                                             val a = (270f + mark.coerceIn(-60f, 60f) * 1.5f) * PI.toFloat() / 180f
                                             val dir = Offset(cos(a), sin(a))
                                             drawLine(LeanTrackColors.GaugeTicks, c + dir * (radius - w * 0.9f), c + dir * (radius + w * 0.9f), 3.5.dp.toPx(), cap = StrokeCap.Round)
@@ -682,3 +699,10 @@ private fun TelemetryCell(
 
 /** Stops map gestures from passing through a panel to the map underneath. */
 private fun Modifier.blockTouches(): Modifier = pointerInput(Unit) { detectTapGestures { } }
+
+/** How deep a screen is: deeper screens slide in from the right, shallower ones from the left. */
+private fun screenDepth(s: Screen): Int = when (s) {
+    Screen.Dashboard -> 0
+    Screen.History, Screen.Crew, Screen.Settings -> 1
+    else -> 2
+}

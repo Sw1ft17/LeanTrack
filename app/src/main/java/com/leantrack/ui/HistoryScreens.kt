@@ -236,7 +236,7 @@ fun HistoryScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
                 contentPadding = PaddingValues(bottom = 20.dp)
             ) {
                 items(rides, key = { it.id }) { ride ->
-                    RideRow(ride, best, rides.size >= 2) { onOpen(ride.id) }
+                    Box(Modifier.animateItem()) { RideRow(ride, best, rides.size >= 2) { onOpen(ride.id) } }
                 }
             }
         }

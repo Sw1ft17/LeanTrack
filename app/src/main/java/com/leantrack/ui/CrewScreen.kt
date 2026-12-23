@@ -1,5 +1,8 @@
 package com.leantrack.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -88,6 +91,7 @@ fun CrewScreen(onBack: () -> Unit) {
         CrewConnectionStatus.CONNECTING, CrewConnectionStatus.RECONNECTING -> LeanTrackColors.SignalAmber
         else -> LeanTrackColors.UnitLabel
     }
+    val animatedStatus by animateColorAsState(statusColor, tween(300), label = "crewStatus")
 
     Column(
         Modifier
@@ -112,7 +116,7 @@ fun CrewScreen(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(Modifier.size(8.dp).background(statusColor, CircleShape))
+                Box(Modifier.size(8.dp).background(animatedStatus, CircleShape))
                 Text(
                     when (ui.status) {
                         CrewConnectionStatus.CONNECTED -> "LIVE"
@@ -130,7 +134,7 @@ fun CrewScreen(onBack: () -> Unit) {
         }
 
         Column(
-            Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), 1.0f).padding(16.dp),
+            Modifier.fillMaxWidth().animateContentSize().glass(RoundedCornerShape(18.dp), 1.0f).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("SHARED ROOM", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -141,26 +145,8 @@ fun CrewScreen(onBack: () -> Unit) {
                 fontSize = 12.sp
             )
 
-            // Separate GPS status so riders can tell satellite lock apart from room connection.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    Modifier
-                        .size(7.dp)
-                        .background(
-                            if (ui.hasLocalGps) LeanTrackColors.HeatGreen else LeanTrackColors.SignalAmber,
-                            CircleShape
-                        )
-                )
-                Text(
-                    if (ui.hasLocalGps) "GPS: Live fix ready"
-                    else "GPS: Waiting for lock (joining won't wait · enable Precise Location or step outdoors)",
-                    color = if (ui.hasLocalGps) LeanTrackColors.HeatGreen else LeanTrackColors.UnitLabel,
-                    fontSize = 11.sp
-                )
-            }
+            // Real GPS state: locked, weak or searching, with accuracy. Separate from the room connection.
+            GpsStatusLine()
 
             OutlinedTextField(
                 value = name,
@@ -260,7 +246,7 @@ fun CrewScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(ui.riders, key = { it.riderId }) { rider ->
-                    CrewRiderRow(rider)
+                    Box(Modifier.animateItem()) { CrewRiderRow(rider) }
                 }
             }
         }

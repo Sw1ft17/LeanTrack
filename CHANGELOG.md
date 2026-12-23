@@ -2,6 +2,10 @@
 
 Versions look like `0.0.1a1`: version 0.0.1, alpha, build 1.
 
+## v0.0.2-fix2
+- GPS status is live: searching, weak or locked with accuracy, on the main screen and in Crew Up
+- Smoother motion: screens slide by direction, the lean arc and max ticks glide, map tiles fade in, lists animate
+
 ## v0.0.2
 - Added a Settings page with on-device persistent preferences
 - Independently show or hide the live lean meter and speedometer
