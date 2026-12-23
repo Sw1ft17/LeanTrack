@@ -37,7 +37,7 @@ LeanTrack is sideloaded. Download the APK from the latest release (or the `LeanT
 | Secret | Purpose |
 | --- | --- |
 | `CARTO_KEY` | Enables CARTO dark map tiles. When unset, LeanTrack falls back to darkened OpenStreetMap tiles. |
-| `SUPABASE_URL` | Supabase project URL for Crew Up multiplayer (no trailing slash). |
+| `SUPABASE_URL` | Supabase project URL for Crew Up multiplayer. |
 | `SUPABASE_KEY` | Supabase **anon/publishable** client key only (never `service_role`). See `supabase_crew_setup.sql` for optional Realtime RLS policies. |
 
 Solo mode works normally without any secrets configured.
