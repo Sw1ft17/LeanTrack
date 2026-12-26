@@ -17,6 +17,20 @@ class LeanEngine(private val prefs: SharedPreferences) {
     private var fwd = load("fwd")
     private var bias = load("bias") ?: FloatArray(3)
     private val accel = FloatArray(3)
+    private data class SensorRow(val ns: Long, val kind: String, val x: Float, val y: Float, val z: Float, val leanDeg: Float?)
+    private val diagnosticRows = ArrayDeque<SensorRow>()
+    private fun logSensor(row: SensorRow) {
+        synchronized(diagnosticRows) {
+            diagnosticRows.addLast(row)
+            while (diagnosticRows.size > 1200) diagnosticRows.removeFirst()
+        }
+    }
+    fun diagnosticsCsv(): String = synchronized(diagnosticRows) {
+        buildString {
+            appendLine("timestamp_ns,sensor,x,y,z,lean_estimate_deg")
+            diagnosticRows.forEach { r -> appendLine("${r.ns},${r.kind},${r.x},${r.y},${r.z},${r.leanDeg ?: ""}") }
+        }
+    }
     private val sumA = FloatArray(3)
     private val sumW = FloatArray(3)
     private var countW = 0
@@ -47,12 +61,14 @@ class LeanEngine(private val prefs: SharedPreferences) {
 
     fun onAccel(v: FloatArray) {
         v.copyInto(accel, 0, 0, 3)
+        logSensor(SensorRow(SystemClock.elapsedRealtimeNanos(), "accelerometer", v[0], v[1], v[2], null))
         if (calibrating && collectingCalibration) for (i in 0..2) sumA[i] += v[i]
     }
 
     fun onGyro(v: FloatArray, ns: Long): Float? {
         val dt = if (lastNs == 0L) 0f else ((ns - lastNs) * 1e-9f).coerceAtMost(0.1f)
         lastNs = ns
+        logSensor(SensorRow(ns, "gyroscope", v[0], v[1], v[2], lean * (180f / PI.toFloat())))
         if (calibrating) {
             if (!collectingCalibration) {
                 if (ns < calCountdownEnd) return null

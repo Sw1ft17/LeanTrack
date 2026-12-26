@@ -1,6 +1,7 @@
 package com.leantrack.ui
 
 import androidx.activity.compose.BackHandler
+import android.content.Intent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -848,6 +849,51 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                         )
                     }
                 }
+            }
+            // Elevation & grade profile: GPS altitude is noisy, so ignore tiny changes when
+            // calculating ascent/descent and show the full ride's elevation envelope.
+            val elevationPoints = remember(ride) { ride.points.filter { it.altitudeM > 0f } }
+            if (elevationPoints.size >= 2) {
+                var ascent = 0f
+                var descent = 0f
+                for (i in 1 until elevationPoints.size) {
+                    val delta = elevationPoints[i].altitudeM - elevationPoints[i - 1].altitudeM
+                    if (abs(delta) >= 2.5f) {
+                        if (delta > 0f) ascent += delta else descent += -delta
+                    }
+                }
+                val minElev = elevationPoints.minOf { it.altitudeM }
+                val maxElev = elevationPoints.maxOf { it.altitudeM }
+                Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), 0.9f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("ELEVATION PROFILE", color = LeanTrackColors.CrispWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Canvas(Modifier.fillMaxWidth().height(90.dp)) {
+                        val span = (maxElev - minElev).coerceAtLeast(1f)
+                        val step = size.width / (elevationPoints.size - 1).coerceAtLeast(1)
+                        for (i in 1 until elevationPoints.size) {
+                            val a = elevationPoints[i - 1].altitudeM
+                            val b = elevationPoints[i].altitudeM
+                            val y1 = size.height * (1f - (a - minElev) / span)
+                            val y2 = size.height * (1f - (b - minElev) / span)
+                            drawLine(LeanTrackColors.TelemetryCyan, Offset((i - 1) * step, y1), Offset(i * step, y2), 2.5.dp.toPx())
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${minElev.roundToInt()} m low", color = LeanTrackColors.UnitLabel, fontSize = 11.sp)
+                        Text("+${ascent.roundToInt()} m ascent", color = LeanTrackColors.HeatGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("−${descent.roundToInt()} m descent", color = LeanTrackColors.SignalAmber, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("GPS altitude · grade is estimated between recorded fixes", color = LeanTrackColors.UnitLabel, fontSize = 10.sp)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LeanSecondaryButton(onClick = {
+                    val csv = buildString {
+                        appendLine("time_ms,latitude,longitude,speed_kmh,lean_deg,longitudinal_g,altitude_m")
+                        ride.points.forEach { p -> appendLine("${p.tMs},${p.lat},${p.lon},${p.kmh},${p.lean},${p.longitudinalG},${p.altitudeM}") }
+                    }
+                    val send = Intent(Intent.ACTION_SEND).apply { type = "text/csv"; putExtra(Intent.EXTRA_SUBJECT, "LeanTrack ride ${s.id} telemetry CSV"); putExtra(Intent.EXTRA_TEXT, csv) }
+                    ctx.startActivity(Intent.createChooser(send, "Export ride telemetry"))
+                    }, modifier = Modifier.weight(1f)) { Text("EXPORT RIDE CSV", fontSize = 12.sp) }
             }
             if (heatMapEnabled) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

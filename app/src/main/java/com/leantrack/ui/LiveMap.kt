@@ -163,6 +163,21 @@ internal fun DrawScope.drawLiveMap(
             val rLon = rider.lon ?: continue
             val pt = screenAt(rLat, rLon)
             val col = leanColorFor(abs(rider.leanDeg))
+            // Keep riders visible even when their map position is outside the viewport.
+            if (pt.x < 0f || pt.x > mapSize.width || pt.y < 0f || pt.y > mapSize.height) {
+                val cx = mapSize.width * 0.5f
+                val cy = mapSize.height * 0.5f
+                val dx = pt.x - cx
+                val dy = pt.y - cy
+                val scale = minOf((mapSize.width * 0.44f) / abs(dx).coerceAtLeast(1f), (mapSize.height * 0.44f) / abs(dy).coerceAtLeast(1f))
+                val edge = Offset(cx + dx * scale, cy + dy * scale)
+                drawCircle(LeanTrackColors.ScreenBackground, crewR + 3.dp.toPx(), edge)
+                drawCircle(col, crewR + 1.dp.toPx(), edge)
+                val initials = rider.name.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = 10.dp.toPx(); textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+                drawContext.canvas.nativeCanvas.drawText(initials.ifBlank { "R" }, edge.x, edge.y + 3.dp.toPx(), paint)
+                continue
+            }
             drawCircle(col.copy(alpha = 0.25f), crewR * 2.1f, pt)
             rider.bearing?.let { b ->
                 rotate(b, pivot = pt) {

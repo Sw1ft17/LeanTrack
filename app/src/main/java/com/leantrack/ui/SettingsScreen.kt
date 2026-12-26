@@ -43,7 +43,8 @@ fun SettingsScreen(
     onLiveTrail: (Boolean) -> Unit,
     glassUi: Boolean,
     onGlassUi: (Boolean) -> Unit,
-    onOpenLogs: () -> Unit = {}
+    onOpenLogs: () -> Unit = {},
+    onExportDiagnostics: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
@@ -65,6 +66,16 @@ fun SettingsScreen(
         Text("APPEARANCE", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp)
         SettingRow("Advanced Textures", "Enable GPU backdrop blur and translucent glass surfaces (Android 12+ blur)", glassUi, onGlassUi)
         Text("DIAGNOSTICS", color = LeanTrackColors.ApexOrangeRed, fontSize = 12.sp)
+        Row(
+            Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).clickable(onClick = onExportDiagnostics)
+                .padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Export sensor diagnostics CSV", color = LeanTrackColors.CrispWhite, fontSize = 16.sp)
+                Text("Recent raw accelerometer + gyroscope samples and lean estimate", color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+            }
+            Text("⇧", color = LeanTrackColors.UnitLabel, fontSize = 22.sp)
+        }
         Row(
             Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).clickable(onClick = onOpenLogs)
                 .padding(horizontal = 16.dp, vertical = 13.dp),

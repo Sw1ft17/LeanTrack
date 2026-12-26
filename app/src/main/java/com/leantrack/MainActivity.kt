@@ -189,7 +189,12 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                     heatMap = heatMapEnabled, onHeatMap = { saveSetting("heat_map", it); heatMapEnabled = it },
                                     liveTrail = liveTrailEnabled, onLiveTrail = { saveSetting("live_trail", it); liveTrailEnabled = it; if (!it) livePoints.clear() },
                                     glassUi = glassUiEnabled, onGlassUi = { saveSetting("glass_ui", it); glassUiEnabled = it },
-                                    onOpenLogs = { screen = Screen.Logs }
+                                    onOpenLogs = { screen = Screen.Logs },
+                                    onExportDiagnostics = {
+                                        val csv = engine.diagnosticsCsv()
+                                        val send = Intent(Intent.ACTION_SEND).apply { type = "text/csv"; putExtra(Intent.EXTRA_SUBJECT, "LeanTrack raw sensor diagnostics"); putExtra(Intent.EXTRA_TEXT, csv) }
+                                        startActivity(Intent.createChooser(send, "Export sensor diagnostics"))
+                                    }
                                 )
                                 is Screen.Detail -> RideDetailScreen(
                                     id = s.id,

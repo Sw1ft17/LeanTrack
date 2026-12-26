@@ -13,7 +13,7 @@ android {
         applicationId = "com.leantrack"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
+        versionCode = 13
         fun cleanEnv(name: String): String =
             (System.getenv(name) ?: "")
                 .trim()
@@ -34,7 +34,7 @@ android {
         val supabaseKey = escapeBuildConfig(cleanEnv("SUPABASE_KEY"))
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_KEY", "\"$supabaseKey\"")
-        versionName = "0.0.2"
+        versionName = "0.0.3a1"
     }
 
     signingConfigs {

@@ -25,3 +25,9 @@
 - Added a timeline scrubber that selects a sample and highlights its corresponding location on the ride map.
 - Ride samples retain optional GPS altitude and acceleration values; older LT1 ride files remain readable with safe defaults.
 - Removed button press scaling for a restrained Liquid Glass interaction style.
+
+## 0.0.3a1 draft (developer/test build)
+- Added GPS elevation profile in ride details with filtered ascent/descent totals and elevation range.
+- Added ride telemetry CSV sharing/export (timestamp, GPS, speed, lean estimate, longitudinal G, altitude).
+- Added off-screen Crew rider edge indicators with rider initials so connected riders remain locatable outside the map viewport.
+- Existing ride recording, map, Crew/Supabase configuration and settings remain based on the supplied 0.0.2 source.
