@@ -19,8 +19,10 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 
-/** 9:16 transparent PNG story card: map route, start/finish and ride stats, no charts. */
-fun createRideActivityStory(ride: Ride): Bitmap {
+enum class RideStoryLayout { ROUTE_FOCUS, STATS_FOCUS, MINIMAL }
+
+/** 9:16 transparent PNG story card with selectable layouts; no charts or opaque background. */
+fun createRideActivityStory(ride: Ride, layout: RideStoryLayout = RideStoryLayout.ROUTE_FOCUS): Bitmap {
     val w = 1080
     val h = 1920
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -41,9 +43,12 @@ fun createRideActivityStory(ride: Ride): Bitmap {
     c.drawText("RIDE ACTIVITY", 76f, 172f, p)
     val date = SimpleDateFormat("EEE, d MMM yyyy  ·  HH:mm", Locale.getDefault()).format(Date(ride.summary.id))
     c.drawText(date, 76f, 225f, paint(muted, 27f))
-    // Route framed only by a subtle orange outline; the canvas itself remains transparent.
-    val routeRect = RectF(65f, 290f, 1015f, 1190f)
-    c.drawRoundRect(routeRect, 38f, 38f, paint(orange, 3f, false, 3f))
+    // Unframed route map: transparent canvas, just the route and its start/finish markers.
+    val routeRect = when (layout) {
+        RideStoryLayout.ROUTE_FOCUS -> RectF(55f, 285f, 1025f, 1195f)
+        RideStoryLayout.STATS_FOCUS -> RectF(180f, 650f, 900f, 1120f)
+        RideStoryLayout.MINIMAL -> RectF(130f, 400f, 950f, 1040f)
+    }
     val pts = ride.points
     if (pts.isNotEmpty()) {
         val lat0 = pts.map { it.lat }.average()
@@ -73,7 +78,6 @@ fun createRideActivityStory(ride: Ride): Bitmap {
         for (r in 0..1) for (col in 0..2) if ((r+col)%2==0)
             c.drawRect(flag.left+col*19.3f,flag.top+r*20f,flag.left+(col+1)*19.3f,flag.top+(r+1)*20f,paint(android.graphics.Color.BLACK,1f))
     }
-    c.drawText("RIDE STATS",76f,1280f,paint(orange,32f,true))
     val s=ride.summary
     val rows=listOf(
         "DISTANCE" to String.format(Locale.US,"%.1f km",s.distanceM/1000f),
@@ -83,19 +87,24 @@ fun createRideActivityStory(ride: Ride): Bitmap {
         "MAX LEAN" to "${max(s.maxLeftDeg,s.maxRightDeg).toInt()}°",
         "LEFT / RIGHT" to "${s.maxLeftDeg.toInt()}°  /  ${s.maxRightDeg.toInt()}°"
     )
+    val (top, step, labelSize, valueSize, left, right) = when(layout) {
+        RideStoryLayout.ROUTE_FOCUS -> listOf(1270f, 82f, 26f, 36f, 76f, 1004f)
+        RideStoryLayout.STATS_FOCUS -> listOf(1200f, 100f, 30f, 48f, 100f, 980f)
+        RideStoryLayout.MINIMAL -> listOf(1200f, 92f, 24f, 34f, 110f, 970f)
+    }
     rows.forEachIndexed { i, row ->
-        val y=1370f+i*82f
-        c.drawText(row.first,76f,y,paint(muted,26f,true))
-        c.drawText(row.second,1000f,y,paint(white,36f,true).apply{textAlign=Paint.Align.RIGHT})
-        c.drawLine(76f,y+25f,1004f,y+25f,paint(white,1f,false,1f).apply{alpha=50})
+        val y=top+i*step
+        c.drawText(row.first,left,y,paint(muted,labelSize,true))
+        c.drawText(row.second,right,y,paint(white,valueSize,true).apply{textAlign=Paint.Align.RIGHT})
+        if (layout != RideStoryLayout.MINIMAL) c.drawLine(left,y+25f,right,y+25f,paint(white,1f,false,1f).apply{alpha=45})
     }
     c.drawText("RIDE YOUR LINE.",76f,1880f,paint(orange,30f,true))
     return bmp
 }
 private data class OffsetStory(val x:Float,val y:Float)
 
-fun saveRideActivityStory(context: Context, ride: Ride): Uri? {
-    val bitmap=createRideActivityStory(ride)
+fun saveRideActivityStory(context: Context, ride: Ride, layout: RideStoryLayout = RideStoryLayout.ROUTE_FOCUS): Uri? {
+    val bitmap=createRideActivityStory(ride, layout)
     val values=ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME,"LeanTrack_RideActivity_${ride.summary.id}.png")
         put(MediaStore.Images.Media.MIME_TYPE,"image/png")

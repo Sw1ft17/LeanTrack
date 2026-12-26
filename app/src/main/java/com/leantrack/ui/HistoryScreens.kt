@@ -712,6 +712,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
     var confirmDelete by remember(id) { mutableStateOf(false) }
     var menuOpen by remember(id) { mutableStateOf(false) }
     var storyOptions by remember(id) { mutableStateOf(false) }
+    var storyLayout by remember(id) { mutableStateOf(RideStoryLayout.ROUTE_FOCUS) }
 
     Column(
         Modifier
@@ -761,16 +762,23 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                     AlertDialog(
                         onDismissRequest = { storyOptions = false },
                         title = { Text("Ride Activity Story") },
-                        text = { Text("Transparent 9:16 PNG with your GPS route, green start marker, checkered finish flag and ride stats. No graphs.") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Choose a story layout. Transparent 9:16 PNG, actual route, start marker, finish flag and stats. No graphs or map frame.")
+                                TextButton(onClick = { storyLayout = RideStoryLayout.ROUTE_FOCUS }) { Text(if (storyLayout == RideStoryLayout.ROUTE_FOCUS) "✓ Route Focus — large map" else "Route Focus — large map") }
+                                TextButton(onClick = { storyLayout = RideStoryLayout.STATS_FOCUS }) { Text(if (storyLayout == RideStoryLayout.STATS_FOCUS) "✓ Stats Focus — bold numbers" else "Stats Focus — bold numbers") }
+                                TextButton(onClick = { storyLayout = RideStoryLayout.MINIMAL }) { Text(if (storyLayout == RideStoryLayout.MINIMAL) "✓ Minimal — clean & simple" else "Minimal — clean & simple") }
+                            }
+                        },
                         confirmButton = { TextButton(onClick = {
                             storyOptions = false
-                            val uri = saveRideActivityStory(ctx, ride)
+                            val uri = saveRideActivityStory(ctx, ride, storyLayout)
                             if (uri != null) android.widget.Toast.makeText(ctx, "Saved to Pictures/LeanTrack", android.widget.Toast.LENGTH_SHORT).show()
                             else android.widget.Toast.makeText(ctx, "Couldn't save Ride Activity image", android.widget.Toast.LENGTH_SHORT).show()
-                        }) { Text("Save PNG") } },
+                        }) { Text("Save Image") } },
                         dismissButton = { TextButton(onClick = {
                             storyOptions = false
-                            val uri = saveRideActivityStory(ctx, ride)
+                            val uri = saveRideActivityStory(ctx, ride, storyLayout)
                             if (uri != null) shareRideActivityStory(ctx, uri)
                             else android.widget.Toast.makeText(ctx, "Couldn't create Ride Activity image", android.widget.Toast.LENGTH_SHORT).show()
                         }) { Text("Share Image") } }
