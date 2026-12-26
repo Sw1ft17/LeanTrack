@@ -145,6 +145,33 @@ private fun Stat(label: String, value: String, modifier: Modifier = Modifier, pb
 }
 
 @Composable
+private fun LayoutChoice(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            if (selected) "●" else "○",
+            color = if (selected) LeanTrackColors.ApexOrangeRed else LeanTrackColors.UnitLabel,
+            fontSize = 16.sp,
+            modifier = Modifier.width(28.dp)
+        )
+        Column {
+            Text(
+                title,
+                color = if (selected) LeanTrackColors.CrispWhite else LeanTrackColors.UnitLabel,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 15.sp
+            )
+            Text(subtitle, color = LeanTrackColors.UnitLabel, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
 private fun Header(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -761,27 +788,45 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                 if (storyOptions) {
                     AlertDialog(
                         onDismissRequest = { storyOptions = false },
-                        title = { Text("Ride Activity Story") },
+                        title = { Text("Ride Activity Story", fontWeight = FontWeight.Bold) },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Choose a story layout. Transparent 9:16 PNG, actual route, start marker, finish flag and stats. No graphs or map frame.")
-                                TextButton(onClick = { storyLayout = RideStoryLayout.ROUTE_FOCUS }) { Text(if (storyLayout == RideStoryLayout.ROUTE_FOCUS) "✓ Route Focus — large map" else "Route Focus — large map") }
-                                TextButton(onClick = { storyLayout = RideStoryLayout.STATS_FOCUS }) { Text(if (storyLayout == RideStoryLayout.STATS_FOCUS) "✓ Stats Focus — bold numbers" else "Stats Focus — bold numbers") }
-                                TextButton(onClick = { storyLayout = RideStoryLayout.MINIMAL }) { Text(if (storyLayout == RideStoryLayout.MINIMAL) "✓ Minimal — clean & simple" else "Minimal — clean & simple") }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    "9:16 PNG · real route · start + finish flag · no graphs",
+                                    color = LeanTrackColors.UnitLabel,
+                                    fontSize = 13.sp
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                LayoutChoice("Route Focus", "Large route, stats below", storyLayout == RideStoryLayout.ROUTE_FOCUS) {
+                                    storyLayout = RideStoryLayout.ROUTE_FOCUS
+                                }
+                                LayoutChoice("Stats Focus", "Bold numbers, route secondary", storyLayout == RideStoryLayout.STATS_FOCUS) {
+                                    storyLayout = RideStoryLayout.STATS_FOCUS
+                                }
+                                LayoutChoice("Minimal", "Clean & premium, fewer lines", storyLayout == RideStoryLayout.MINIMAL) {
+                                    storyLayout = RideStoryLayout.MINIMAL
+                                }
+                                LayoutChoice("Cinematic", "Dark motorsport look, strong orange", storyLayout == RideStoryLayout.CINEMATIC) {
+                                    storyLayout = RideStoryLayout.CINEMATIC
+                                }
                             }
                         },
-                        confirmButton = { TextButton(onClick = {
-                            storyOptions = false
-                            val uri = saveRideActivityStory(ctx, ride, storyLayout)
-                            if (uri != null) android.widget.Toast.makeText(ctx, "Saved to Pictures/LeanTrack", android.widget.Toast.LENGTH_SHORT).show()
-                            else android.widget.Toast.makeText(ctx, "Couldn't save Ride Activity image", android.widget.Toast.LENGTH_SHORT).show()
-                        }) { Text("Save Image") } },
-                        dismissButton = { TextButton(onClick = {
-                            storyOptions = false
-                            val uri = saveRideActivityStory(ctx, ride, storyLayout)
-                            if (uri != null) shareRideActivityStory(ctx, uri)
-                            else android.widget.Toast.makeText(ctx, "Couldn't create Ride Activity image", android.widget.Toast.LENGTH_SHORT).show()
-                        }) { Text("Share Image") } }
+                        confirmButton = {
+                            TextButton(onClick = {
+                                storyOptions = false
+                                val uri = saveRideActivityStory(ctx, ride, storyLayout)
+                                if (uri != null) android.widget.Toast.makeText(ctx, "Saved to Pictures/LeanTrack", android.widget.Toast.LENGTH_SHORT).show()
+                                else android.widget.Toast.makeText(ctx, "Couldn't save Ride Activity image", android.widget.Toast.LENGTH_SHORT).show()
+                            }) { Text("Save Image", color = LeanTrackColors.ApexOrangeRed, fontWeight = FontWeight.Bold) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                storyOptions = false
+                                val uri = saveRideActivityStory(ctx, ride, storyLayout)
+                                if (uri != null) shareRideActivityStory(ctx, uri)
+                                else android.widget.Toast.makeText(ctx, "Couldn't create Ride Activity image", android.widget.Toast.LENGTH_SHORT).show()
+                            }) { Text("Share Image", fontWeight = FontWeight.Bold) }
+                        }
                     )
                 }
                 Row(Modifier.fillMaxWidth()) {

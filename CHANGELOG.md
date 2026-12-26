@@ -30,4 +30,5 @@
 - Added GPS elevation profile in ride details with filtered ascent/descent totals and elevation range.
 - Added ride telemetry CSV sharing/export (timestamp, GPS, speed, lean estimate, longitudinal G, altitude).
 - Added off-screen Crew rider edge indicators with rider initials so connected riders remain locatable outside the map viewport.
+- Ride Activity Story: four selectable layouts (Route Focus, Stats Focus, Minimal, Cinematic), improved spacing/typography, optional photo background support, soft glow on route line, cleaner selection dialog.
 - Existing ride recording, map, Crew/Supabase configuration and settings remain based on the supplied 0.0.2 source.
