@@ -607,12 +607,12 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                         blurRadius = 20.dp
                     ) {
                         Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             if (showLeanHud) {
-                                Box(Modifier.fillMaxWidth().aspectRatio(2.65f), contentAlignment = Alignment.BottomCenter) {
+                                Box(Modifier.fillMaxWidth().aspectRatio(3.15f), contentAlignment = Alignment.BottomCenter) {
                                     Canvas(Modifier.matchParentSize()) {
                                         val w = 11.dp.toPx()
                                         val radius = min(size.width / 2f, size.height) - w
@@ -656,7 +656,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
                                     Modifier
                                         .fillMaxWidth()
                                         .background(LeanTrackColors.ScreenBackground.copy(alpha = 0.36f), RoundedCornerShape(14.dp))
-                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     TelemetryCell(
@@ -731,7 +731,7 @@ class MainActivity : ComponentActivity(), SensorEventListener, LocationListener 
 
                             LeanPrimaryButton(
                                 onClick = { toggleRide() },
-                                modifier = Modifier.fillMaxWidth().height(50.dp)
+                                modifier = Modifier.fillMaxWidth().height(44.dp)
                             ) { Crossfade(recording, label = "ride") { r -> Text(if (r) "Stop ride" else "Start ride") } }
                         }
                     }

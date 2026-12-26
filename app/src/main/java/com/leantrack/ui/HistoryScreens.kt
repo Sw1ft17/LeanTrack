@@ -750,6 +750,30 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("RIDE ACTIVITY", color = LeanTrackColors.CrispWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("Share ↗", color = LeanTrackColors.ApexOrangeRed, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable {
+                            val maxLean = maxOf(s.maxLeftDeg, s.maxRightDeg).roundToInt()
+                            val activity = buildString {
+                                appendLine("🏍️ LeanTrack · Ride Activity")
+                                appendLine(formatDate(s.id))
+                                appendLine("Distance: ${formatKm(s.distanceM)} km")
+                                appendLine("Duration: ${formatClock(s.durationMs)}")
+                                appendLine("Top speed: ${s.topKmh.roundToInt()} km/h")
+                                appendLine("Average speed: ${s.avgKmh.roundToInt()} km/h")
+                                appendLine("Max lean: ${maxLean}°")
+                                appendLine("Max left/right: ${s.maxLeftDeg.roundToInt()}° / ${s.maxRightDeg.roundToInt()}°")
+                            }
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "My LeanTrack Ride Activity")
+                                putExtra(Intent.EXTRA_TEXT, activity)
+                            }
+                            ctx.startActivity(Intent.createChooser(send, "Share Ride Activity"))
+                        })
+                }
                 Row(Modifier.fillMaxWidth()) {
                     Stat("TOP SPEED", "${s.topKmh.roundToInt()} km/h", Modifier.weight(1.25f), showPb && best.holdsTop(s))
                     Stat("DISTANCE", "${formatKm(s.distanceM)} km", Modifier.weight(1f))
