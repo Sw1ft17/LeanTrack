@@ -711,6 +711,7 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
     var telemetryIndex by remember(id) { mutableIntStateOf(0) }
     var confirmDelete by remember(id) { mutableStateOf(false) }
     var menuOpen by remember(id) { mutableStateOf(false) }
+    var storyOptions by remember(id) { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -754,25 +755,26 @@ fun RideDetailScreen(id: Long, onBack: () -> Unit, onDeleted: () -> Unit, heatMa
                     Text("RIDE ACTIVITY", color = LeanTrackColors.CrispWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Spacer(Modifier.weight(1f))
                     Text("Share ↗", color = LeanTrackColors.ApexOrangeRed, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable {
-                            val maxLean = maxOf(s.maxLeftDeg, s.maxRightDeg).roundToInt()
-                            val activity = buildString {
-                                appendLine("🏍️ LeanTrack · Ride Activity")
-                                appendLine(formatDate(s.id))
-                                appendLine("Distance: ${formatKm(s.distanceM)} km")
-                                appendLine("Duration: ${formatClock(s.durationMs)}")
-                                appendLine("Top speed: ${s.topKmh.roundToInt()} km/h")
-                                appendLine("Average speed: ${s.avgKmh.roundToInt()} km/h")
-                                appendLine("Max lean: ${maxLean}°")
-                                appendLine("Max left/right: ${s.maxLeftDeg.roundToInt()}° / ${s.maxRightDeg.roundToInt()}°")
-                            }
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "My LeanTrack Ride Activity")
-                                putExtra(Intent.EXTRA_TEXT, activity)
-                            }
-                            ctx.startActivity(Intent.createChooser(send, "Share Ride Activity"))
-                        })
+                        modifier = Modifier.clickable { storyOptions = true })
+                }
+                if (storyOptions) {
+                    AlertDialog(
+                        onDismissRequest = { storyOptions = false },
+                        title = { Text("Ride Activity Story") },
+                        text = { Text("Transparent 9:16 PNG with your GPS route, green start marker, checkered finish flag and ride stats. No graphs.") },
+                        confirmButton = { TextButton(onClick = {
+                            storyOptions = false
+                            val uri = saveRideActivityStory(ctx, ride)
+                            if (uri != null) android.widget.Toast.makeText(ctx, "Saved to Pictures/LeanTrack", android.widget.Toast.LENGTH_SHORT).show()
+                            else android.widget.Toast.makeText(ctx, "Couldn't save Ride Activity image", android.widget.Toast.LENGTH_SHORT).show()
+                        }) { Text("Save PNG") } },
+                        dismissButton = { TextButton(onClick = {
+                            storyOptions = false
+                            val uri = saveRideActivityStory(ctx, ride)
+                            if (uri != null) shareRideActivityStory(ctx, uri)
+                            else android.widget.Toast.makeText(ctx, "Couldn't create Ride Activity image", android.widget.Toast.LENGTH_SHORT).show()
+                        }) { Text("Share Image") } }
+                    )
                 }
                 Row(Modifier.fillMaxWidth()) {
                     Stat("TOP SPEED", "${s.topKmh.roundToInt()} km/h", Modifier.weight(1.25f), showPb && best.holdsTop(s))
