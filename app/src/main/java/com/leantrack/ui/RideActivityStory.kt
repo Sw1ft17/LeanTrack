@@ -87,11 +87,17 @@ fun createRideActivityStory(ride: Ride, layout: RideStoryLayout = RideStoryLayou
         "MAX LEAN" to "${max(s.maxLeftDeg,s.maxRightDeg).toInt()}°",
         "LEFT / RIGHT" to "${s.maxLeftDeg.toInt()}°  /  ${s.maxRightDeg.toInt()}°"
     )
-    val (top, step, labelSize, valueSize, left, right) = when(layout) {
+    val config = when(layout) {
         RideStoryLayout.ROUTE_FOCUS -> listOf(1270f, 82f, 26f, 36f, 76f, 1004f)
         RideStoryLayout.STATS_FOCUS -> listOf(1200f, 100f, 30f, 48f, 100f, 980f)
         RideStoryLayout.MINIMAL -> listOf(1200f, 92f, 24f, 34f, 110f, 970f)
     }
+    val top = config[0]
+    val step = config[1]
+    val labelSize = config[2]
+    val valueSize = config[3]
+    val left = config[4]
+    val right = config[5]
     rows.forEachIndexed { i, row ->
         val y=top+i*step
         c.drawText(row.first,left,y,paint(muted,labelSize,true))
